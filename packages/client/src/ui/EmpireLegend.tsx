@@ -20,9 +20,13 @@ export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFlee
       <ul>
         {game.empires.map((e, i) => (
           <li key={e.id}>
-            <button className="link" onClick={() => onSelectSystem(e.homeSystemId)}>
+            <button
+              className={`link ${e.eliminated ? "eliminated" : ""}`}
+              onClick={() => onSelectSystem(e.homeSystemId)}
+            >
               <span className="swatch" style={{ background: hex(empireColor(i)) }} />
               {e.name}
+              {e.eliminated && <span className="muted"> · eliminated</span>}
               {e.id === PLAYER_ID && <span className="muted"> · {system(e.homeSystemId)}</span>}
             </button>
             {e.id === PLAYER_ID && (

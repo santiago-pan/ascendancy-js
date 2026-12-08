@@ -96,6 +96,16 @@ export const SurfaceTablesSchema = z.object({
   terrainByKind: z.partialRecord(z.enum(PLANET_KIND_IDS), weighted(z.enum(TERRAIN_IDS))),
 });
 
+/** What a building adds to its colony's defence in battle and against invasion. */
+export const DefenseSchema = z.object({
+  attack: nonNegInt(),
+  shield: nonNegInt(),
+  structure: nonNegInt(),
+  /** Ground troops added to the colony's garrison. */
+  troops: nonNegInt(),
+});
+export type Defense = z.infer<typeof DefenseSchema>;
+
 export const BuildingSchema = z.object({
   name: z.string().min(1),
   description: z.string(),
@@ -111,6 +121,7 @@ export const BuildingSchema = z.object({
   buildable: z.boolean(),
   /** Workers fill lower numbers first. */
   staffingPriority: int(),
+  defense: DefenseSchema.optional(),
 });
 export type Building = z.infer<typeof BuildingSchema>;
 
@@ -200,6 +211,18 @@ export const ShipRulesSchema = z.object({
 });
 export type ShipRules = z.infer<typeof ShipRulesSchema>;
 
+export const CombatRulesSchema = z.object({
+  /** A battle ends after this many rounds even if both sides still stand. */
+  maxRounds: posInt(),
+  /** Every hit does at least this much, however strong the shield. */
+  minDamage: nonNegInt(),
+  /** Each point of population adds this many troops to a colony's garrison. */
+  troopsPerPop: nonNegInt(),
+  /** Hit points ships regain per turn away from their own colonies. At one they're fully repaired. */
+  fieldRepair: nonNegInt(),
+});
+export type CombatRules = z.infer<typeof CombatRulesSchema>;
+
 export const ContentSchema = z.object({
   galaxy: GalaxyTablesSchema,
   terrain: z.record(z.enum(TERRAIN_IDS), TerrainSchema),
@@ -209,6 +232,7 @@ export const ContentSchema = z.object({
   techs: z.record(z.string(), TechSchema),
   parts: z.record(z.string(), PartSchema),
   ships: ShipRulesSchema,
+  combat: CombatRulesSchema,
 });
 export type Content = z.infer<typeof ContentSchema>;
 

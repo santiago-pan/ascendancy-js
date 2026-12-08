@@ -57,14 +57,15 @@ export interface Position {
 
 /**
  * Move one turn's worth of `speed` along the route, mutating the position.
- * Calls `onEnter` for each system reached, in order. Leftover distance after
- * the final system is lost.
+ * Calls `onEnter` for each system reached, in order; if it returns true the
+ * fleet stops there for the turn (keeping the rest of its route). Leftover
+ * distance after the final system is lost.
  */
 export function advance(
   lengths: ReadonlyMap<number, number>,
   pos: Position,
   speed: number,
-  onEnter: (system: SystemId) => void = () => {},
+  onEnter: (system: SystemId) => boolean | void = () => {},
 ): void {
   let budget = speed;
   while (pos.route.length > 0 && budget > 0) {
@@ -77,7 +78,7 @@ export function advance(
       pos.systemId = next;
       pos.progress = 0;
       pos.route.shift();
-      onEnter(next);
+      if (onEnter(next) === true) return;
     } else {
       pos.progress += budget;
       budget = 0;

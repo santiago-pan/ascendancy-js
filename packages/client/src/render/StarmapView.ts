@@ -52,6 +52,7 @@ export class StarmapView implements View {
   private readonly fleetGroup = new THREE.Group();
   private fleetSprites: THREE.Sprite[] = [];
   private readonly routeLines = new THREE.Group();
+  private alerts: THREE.Sprite[] = [];
 
   constructor(private readonly galaxy: Galaxy) {
     this.scene.background = new THREE.Color(0x03040a);
@@ -176,6 +177,22 @@ export class StarmapView implements View {
     }
   }
 
+  /** Mark systems where battles were fought with a pulsing red ring. */
+  setAlerts(systems: ReadonlySet<SystemId>): void {
+    for (const a of this.alerts) {
+      a.material.dispose();
+      a.removeFromParent();
+    }
+    this.alerts = [...systems].map((id) => {
+      const ring = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: ringTexture(), color: 0xff4d4d, depthWrite: false, transparent: true }),
+      );
+      ring.position.copy(this.toScene(id));
+      this.scene.add(ring);
+      return ring;
+    });
+  }
+
   /** Draw the selected fleet's route (solid) and a proposed one (dashed). */
   setRoutes(active: RouteLine | null, preview: RouteLine | null): void {
     for (const child of [...this.routeLines.children]) {
@@ -264,6 +281,10 @@ export class StarmapView implements View {
 
     const pulse = 1 + 0.08 * Math.sin(time * 4);
     this.selectionRing.scale.setScalar(0.9 * pulse);
+    for (const a of this.alerts) {
+      a.scale.setScalar(0.8 + 0.25 * ((time * 1.2) % 1));
+      a.material.opacity = 1 - ((time * 1.2) % 1);
+    }
     for (const s of this.fleetSprites) if (s.userData.selected) s.scale.setScalar(0.26 * (1 + 0.12 * Math.sin(time * 5)));
 
     // Fade labels with distance so the far side of the cluster stays readable.

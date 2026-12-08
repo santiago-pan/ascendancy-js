@@ -1,4 +1,5 @@
 export * from "./colony";
+export * from "./combat";
 export * from "./commands";
 export * from "./economy";
 export * from "./galaxy";

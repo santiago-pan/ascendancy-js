@@ -5,13 +5,16 @@ import {
   type SystemId,
   canSettle,
   designStats,
+  colonyDefense,
   findColony,
   fleetStats,
+  garrison,
   inTransit,
   isStationary,
 } from "@game/sim";
 import { useEffect, useState } from "react";
-import { fleetEta, myFleets, player, routeTo, turnsText } from "../game/knowledge";
+import { colorOf, empireName, fleetEta, knownColonies, myFleets, player, routeTo, turnsText } from "../game/knowledge";
+import { PLAYER_ID } from "../game/player";
 import { PLANET_COLORS, hex } from "../render/palette";
 
 interface Props {
@@ -59,6 +62,12 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
           (pid) => canSettle(game.galaxy.planets[pid]!) && !findColony(game, pid),
         )
       : [];
+  const targets =
+    stationary && stats.troops > 0
+      ? knownColonies(game).filter(
+          (c) => c.empireId !== PLAYER_ID && game.galaxy.planets[c.planetId]!.systemId === fleet.systemId,
+        )
+      : [];
   const mergeable = myFleets(game).filter((f) => f.id !== fleet.id && f.systemId === fleet.systemId && isStationary(f));
 
   const rename = () => {
@@ -84,6 +93,8 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
       <p className="fleet-status">
         {fleet.colonize !== null ? (
           <>Settling {game.galaxy.planets[fleet.colonize]!.name} when the turn ends</>
+        ) : fleet.invade !== null ? (
+          <>Landing troops on {game.galaxy.planets[fleet.invade]!.name} when the turn ends</>
         ) : fleet.route.length === 0 ? (
           <>
             Holding at{" "}
@@ -106,6 +117,7 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
       <p className="muted small">
         Speed {stats.speed} ly/turn{stats.attack > 0 ? ` · attack ${stats.attack}` : ""}
         {stats.sensor > 0 ? ` · sensors ${stats.sensor} jump${stats.sensor > 1 ? "s" : ""}` : ""}
+        {stats.troops > 0 ? ` · ${stats.troops} troops` : ""}
       </p>
 
       <h3>Ships</h3>
@@ -113,6 +125,8 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
         {[...groups].map(([designId, ids]) => {
           const design = me.designs.find((d) => d.id === designId)!;
           const s = designStats(design);
+          const damage = fleet.ships.filter((x) => ids.includes(x.id)).reduce((n, x) => n + x.damage, 0);
+          const maxHp = s.hp * ids.length;
           return (
             <li key={designId}>
               <span>
@@ -120,9 +134,11 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
                 {design.name}
               </span>
               <span className="muted small">
+                {damage > 0 ? <span className="warn">hp {maxHp - damage}/{maxHp} · </span> : `hp ${maxHp} · `}
                 {s.speed} ly/t{s.attack ? ` · atk ${s.attack}` : ""}
                 {s.colonize ? " · colony pod" : ""}
                 {s.sensor ? " · scanner" : ""}
+                {s.troops ? ` · ${s.troops} troops` : ""}
               </span>
               {stationary && fleet.ships.length > 1 && (
                 <button
@@ -173,6 +189,27 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
           })}
         </div>
       )}
+      {fleet.invade !== null && (
+        <button onClick={() => onCommand({ type: "MoveFleet", fleetId: fleet.id, to: fleet.systemId })}>Call off the landing</button>
+      )}
+      {fleet.invade === null &&
+        targets.map((c) => {
+          const d = colonyDefense(c);
+          const g = garrison(c);
+          return (
+            <button
+              key={c.planetId}
+              className="row invade-option"
+              onClick={() => onCommand({ type: "Invade", fleetId: fleet.id, planetId: c.planetId })}
+            >
+              <span style={{ color: hex(colorOf(game, c.empireId)) }}>Invade {game.galaxy.planets[c.planetId]!.name}</span>
+              <span className="muted small">
+                {stats.troops} troops vs {g} · {empireName(game, c.empireId)}
+                {d.attack > 0 ? ` · guns ${d.attack} (silence them first)` : ""}
+              </span>
+            </button>
+          );
+        })}
       {stats.colonizers.length > 0 && stationary && settleable.length === 0 && fleet.colonize === null && (
         <p className="muted small">No free planet here to settle.</p>
       )}

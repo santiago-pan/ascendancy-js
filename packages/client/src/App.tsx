@@ -1,4 +1,5 @@
 import {
+  type BattleReport,
   type Command,
   type FleetId,
   type GameState,
@@ -16,6 +17,7 @@ import { type Mode, Viewport } from "./render/Viewport";
 import { ColonyScreen } from "./ui/colony/ColonyScreen";
 import { EmpireLegend } from "./ui/EmpireLegend";
 import { EventLog } from "./ui/EventLog";
+import { BattleViewer } from "./ui/battle/BattleViewer";
 import { FleetPanel } from "./ui/FleetPanel";
 import { ShipDesigner } from "./ui/ships/ShipDesigner";
 import { SystemHeader, SystemInterior } from "./ui/SystemInterior";
@@ -47,6 +49,7 @@ export function App() {
   const [selectedFleet, setSelectedFleet] = useState<FleetId | null>(null);
   const [techOpen, setTechOpen] = useState(false);
   const [designerOpen, setDesignerOpen] = useState(false);
+  const [battle, setBattle] = useState<BattleReport | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
 
   // A new cluster resets everything and is written to the URL so it can be shared or reloaded.
@@ -62,6 +65,7 @@ export function App() {
     setSelectedFleet(null);
     setTechOpen(false);
     setDesignerOpen(false);
+    setBattle(null);
   }, [config, world]);
 
   // A fleet that's gone (settled, merged away) can't stay selected.
@@ -109,22 +113,32 @@ export function App() {
     [game, enterSystem],
   );
 
+  // Development only: lets the browser console inspect and stage game states.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __game: unknown }).__game = { get: () => game, set: setGame };
+  }, [game]);
+
   const issue = useCallback((command: Command) => setPending((p) => [...p, command]), []);
 
   const endTurn = useCallback(() => {
     const result = resolveTurn(game, [{ empireId: PLAYER_ID, commands: pending }]);
     setGame(result.state);
     setPending([]);
-    setReport({ turn: game.turn, events: result.events.filter((e) => e.empireId === PLAYER_ID) });
+    setReport({
+      turn: game.turn,
+      events: result.events.filter((e) => e.empireId === PLAYER_ID || e.type === "EmpireEliminated"),
+    });
   }, [game, pending]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.target instanceof HTMLTextAreaElement) return;
-      const overlay = techOpen || designerOpen;
+      const overlay = techOpen || designerOpen || battle !== null;
       if (e.key === "Escape") {
-        if (overlay) openOverlay(null);
+        if (battle) setBattle(null);
+        else if (overlay) openOverlay(null);
         else if (colonyPlanet !== null) setColonyPlanet(null);
         else if (mode.kind === "system") backToMap();
         else if (selectedFleet !== null) setSelectedFleet(null);
@@ -139,9 +153,13 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, enterSystem, backToMap, openOverlay]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, battle, enterSystem, backToMap, openOverlay]);
 
-  const overlayOpen = techOpen || designerOpen;
+  const overlayOpen = techOpen || designerOpen || battle !== null;
+  const battleSystems = useMemo(
+    () => new Set(report?.events.flatMap((e) => (e.type === "Battle" ? [e.systemId] : [])) ?? []),
+    [report],
+  );
 
   return (
     <div className="app">
@@ -152,6 +170,7 @@ export function App() {
         selectedSystem={selectedSystem}
         selectedPlanet={selectedPlanet}
         selectedFleet={selectedFleet}
+        battleSystems={battleSystems}
         autoRotate={autoRotate}
         onSelectSystem={setSelectedSystem}
         onEnterSystem={enterSystem}
@@ -217,6 +236,7 @@ export function App() {
 
       {techOpen && <TechScreen game={view} onCommand={issue} onClose={() => setTechOpen(false)} />}
       {designerOpen && <ShipDesigner game={view} onCommand={issue} onClose={() => setDesignerOpen(false)} />}
+      {battle && <BattleViewer game={view} report={battle} onClose={() => setBattle(null)} />}
 
       {colonyPlanet !== null && !overlayOpen && (
         <ColonyScreen game={view} planetId={colonyPlanet} onCommand={issue} onClose={() => setColonyPlanet(null)} />
@@ -234,6 +254,7 @@ export function App() {
             backToMap();
             setSelectedSystem(id);
           }}
+          onViewBattle={setBattle}
           onClose={() => setReport(null)}
         />
       )}

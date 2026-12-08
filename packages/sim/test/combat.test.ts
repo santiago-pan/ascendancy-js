@@ -1,0 +1,282 @@
+import { CONTENT } from "@game/content";
+import { describe, expect, it } from "vitest";
+import { type Combatant, battleLikely, fight } from "../src/combat/battle";
+import { colonyDefense, garrison } from "../src/combat/defense";
+import type { Command } from "../src/commands";
+import { laneAdjacency } from "../src/galaxy/graph";
+import { checksum } from "../src/hash";
+import { Rng } from "../src/rng";
+import { findFleet, spawnFleet } from "../src/ships/fleet";
+import { shortestPath } from "../src/ships/route";
+import type { Fleet } from "../src/ships/types";
+import { type Empire, type GameState, createGame, findColony } from "../src/state";
+import { type TurnEvent, applyOrders, resolveTurn } from "../src/turn";
+
+const rules = CONTENT.combat;
+
+function unit(key: string, empireId: string, weapons: number[], hp: number, shield = 0): Combatant {
+  return { key, empireId, kind: "ship", name: key, weapons, shield, maxHp: hp, hp };
+}
+
+function game(seed = "combat-tests"): GameState {
+  return createGame({
+    seed,
+    galaxySize: "small",
+    empires: [
+      { id: "a", name: "A" },
+      { id: "b", name: "B" },
+    ],
+  });
+}
+
+const empire = (s: GameState, id: string): Empire => s.empires.find((e) => e.id === id)!;
+
+/** Give an empire a design (skipping research) and a fleet of it at a system. */
+function arm(s: GameState, id: string, name: string, hull: string, parts: string[], count: number, at: number): Fleet {
+  const e = empire(s, id);
+  let design = e.designs.find((d) => d.name === name);
+  if (!design) {
+    design = { id: s.nextId++, name, hull, parts };
+    e.designs.push(design);
+  }
+  return spawnFleet(s, e, at, Array.from({ length: count }, () => design.id));
+}
+
+const picket = (s: GameState, id: string, count: number, at: number) =>
+  arm(s, id, "Picket", "hull_small", ["ion_drive", "pulse_laser", "pulse_laser"], count, at);
+const troopers = (s: GameState, id: string, count: number, at: number) =>
+  arm(s, id, "Lander", "hull_small", ["ion_drive", "troop_bay", "troop_bay"], count, at);
+
+const battles = (events: TurnEvent[]) => events.filter((e) => e.type === "Battle");
+
+describe("battles", () => {
+  it("are fought in simultaneous rounds until one side can't fire", () => {
+    const a = unit("a1", "a", [3, 3], 10);
+    const b = unit("b1", "b", [], 10);
+    const report = fight(0, [a, b], Rng.fromSeed("x"), rules);
+    expect(report.rounds).toHaveLength(2); // 6 damage a round against 10 hp
+    expect(b.hp).toBe(0);
+    expect(report.final).toEqual({ a1: 10, b1: 0 });
+    expect(report.empires).toEqual(["a", "b"]);
+  });
+
+  it("let shields soak each hit down to the minimum damage", () => {
+    const a = unit("a1", "a", [3], 100);
+    const b = unit("b1", "b", [], 100, 5);
+    const report = fight(0, [a, b], Rng.fromSeed("x"), rules);
+    expect(report.rounds).toHaveLength(rules.maxRounds);
+    expect(b.hp).toBe(100 - rules.maxRounds * rules.minDamage);
+  });
+
+  it("lands damage at the end of each round, so both sides fire in the round they die", () => {
+    const a = unit("a1", "a", [10], 10);
+    const b = unit("b1", "b", [10], 10);
+    fight(0, [a, b], Rng.fromSeed("x"), rules);
+    expect([a.hp, b.hp]).toEqual([0, 0]);
+  });
+
+  it("don't happen without guns or without enemies", () => {
+    expect(battleLikely([unit("a1", "a", [], 5), unit("b1", "b", [], 5)])).toBe(false);
+    expect(battleLikely([unit("a1", "a", [3], 5), unit("a2", "a", [3], 5)])).toBe(false);
+    expect(battleLikely([unit("a1", "a", [3], 5), unit("b1", "b", [], 5)])).toBe(true);
+  });
+
+  it("are deterministic for a given RNG state", () => {
+    const make = () => [unit("a1", "a", [3, 3], 20), unit("a2", "a", [3], 20), unit("b1", "b", [6], 30), unit("b2", "b", [2], 12)];
+    const r1 = fight(0, make(), Rng.fromSeed("same"), rules);
+    const r2 = fight(0, make(), Rng.fromSeed("same"), rules);
+    expect(r2).toEqual(r1);
+  });
+});
+
+describe("colony defence", () => {
+  it("adds up the colony's buildings, and garrisons by population", () => {
+    const s = game();
+    const colony = findColony(s, empire(s, "a").homePlanetId)!;
+    const core = CONTENT.buildings.core!.defense!;
+    expect(colonyDefense(colony)).toMatchObject({ attack: 0, structure: core.structure, troops: core.troops, guns: [] });
+    expect(garrison(colony)).toBe(colony.population * rules.troopsPerPop + core.troops);
+    const free = colony.tiles.findIndex((t) => t.building === null && t.terrain !== "rough");
+    colony.tiles[free]!.building = "battery";
+    expect(colonyDefense(colony).guns).toEqual([CONTENT.buildings.battery!.defense!.attack]);
+  });
+});
+
+describe("the combat phase", () => {
+  it("fights where hostile fleets meet, removing destroyed ships and reporting to both sides", () => {
+    const s = game();
+    const home = empire(s, "b").homeSystemId;
+    const attackers = picket(s, "a", 2, home);
+    const r = resolveTurn(s, []);
+    const b = battles(r.events);
+    expect(b.map((e) => e.empireId)).toEqual(["a", "b"]);
+    // B's unarmed starting ships are destroyed; its colony core soaks some fire but has no guns.
+    expect(r.state.fleets.filter((f) => f.empireId === "b")).toHaveLength(0);
+    expect(findFleet(r.state, attackers.id)!.ships).toHaveLength(2);
+  });
+
+  it("leaves unarmed strangers alone", () => {
+    const s = game();
+    const pathfinder = s.fleets.find((f) => f.empireId === "a")!;
+    pathfinder.systemId = empire(s, "b").homeSystemId;
+    expect(battles(resolveTurn(s, []).events)).toHaveLength(0);
+  });
+
+  it("keeps damage on surviving ships and repairs it over time", () => {
+    const s = game();
+    const away = s.galaxy.systems.find(
+      (x) => x.id !== empire(s, "a").homeSystemId && x.id !== empire(s, "b").homeSystemId,
+    )!.id;
+    const strong = arm(s, "a", "Brick", "hull_small", ["armor_plate", "armor_plate", "pulse_laser"], 1, away);
+    picket(s, "b", 1, away);
+    let r = resolveTurn(s, []);
+    const ship = findFleet(r.state, strong.id)!.ships[0]!;
+    expect(ship.damage).toBeGreaterThan(0);
+    const before = ship.damage;
+    r = resolveTurn(r.state, []);
+    expect(findFleet(r.state, strong.id)!.ships[0]!.damage).toBe(Math.max(0, before - rules.fieldRepair));
+
+    // Back at a home colony it's repaired in full.
+    const s2 = r.state;
+    findFleet(s2, strong.id)!.systemId = empire(s2, "a").homeSystemId;
+    findFleet(s2, strong.id)!.ships[0]!.damage = 7;
+    expect(findFleet(resolveTurn(s2, []).state, strong.id)!.ships[0]!.damage).toBe(0);
+  });
+
+  it("stops fleets entering a system held by armed enemies", () => {
+    const s = game();
+    const scout = s.fleets.find((f) => f.empireId === "a")!;
+    const target = s.galaxy.systems
+      .map((x) => x.id)
+      .find((id) => (shortestPath(s.galaxy, scout.systemId, id) ?? []).length >= 3)!;
+    const path = shortestPath(s.galaxy, scout.systemId, target)!;
+    const block = path[1]!; // the second system on the way, so the fleet would otherwise pass through
+    picket(s, "b", 1, block);
+    let state = applyOrders(s, [{ empireId: "a", commands: [{ type: "MoveFleet", fleetId: scout.id, to: target }] }]).state;
+    const events: TurnEvent[] = [];
+    for (let i = 0; i < 10 && findFleet(state, scout.id); i++) {
+      const r = resolveTurn(state, []);
+      events.push(...r.events);
+      state = r.state;
+    }
+    expect(events).toContainEqual({ type: "FleetBlockaded", empireId: "a", fleetId: scout.id, systemId: block });
+    // It stopped there and fought (and, being unarmed, lost), never reaching its target.
+    expect(battles(events).some((e) => e.systemId === block)).toBe(true);
+    expect(events.some((e) => e.type === "FleetArrived" && e.fleetId === scout.id)).toBe(false);
+  });
+});
+
+describe("invasion", () => {
+  function setup(guns: boolean) {
+    const s = game();
+    const b = empire(s, "b");
+    s.fleets = s.fleets.filter((f) => f.empireId !== "b"); // B has only its homeworld
+    const colony = findColony(s, b.homePlanetId)!;
+    if (guns) {
+      const free = colony.tiles.findIndex((t) => t.building === null && t.terrain !== "rough");
+      colony.tiles[free]!.building = "battery";
+    }
+    return { s, b, colony };
+  }
+
+  const invade = (fleet: Fleet, planetId: number): Command => ({ type: "Invade", fleetId: fleet.id, planetId });
+
+  it("takes a colony when the troops outnumber the garrison, eliminating an empire left with nothing", () => {
+    const { s, b, colony } = setup(false);
+    const landers = troopers(s, "a", 2, b.homeSystemId); // 16 troops against 3 × 2 + 2 = 8
+    expect(garrison(colony)).toBe(8);
+    const r = resolveTurn(s, [{ empireId: "a", commands: [invade(landers, colony.planetId)] }]);
+    expect(findColony(r.state, colony.planetId)!.empireId).toBe("a");
+    expect(findFleet(r.state, landers.id)).toBeUndefined(); // troop ships are used up
+    const inv = r.events.filter((e) => e.type === "Invasion");
+    expect(inv.map((e) => e.empireId)).toEqual(["a", "b"]);
+    expect(inv[0]).toMatchObject({ success: true, troops: 16, garrison: 8 });
+    expect(r.events).toContainEqual({ type: "EmpireEliminated", empireId: "b" });
+    expect(empire(r.state, "b").eliminated).toBe(true);
+  });
+
+  it("fails when the garrison holds, and still uses up the troops", () => {
+    const { s, b, colony } = setup(false);
+    const landers = troopers(s, "a", 1, b.homeSystemId); // 8 against 8
+    const r = resolveTurn(s, [{ empireId: "a", commands: [invade(landers, colony.planetId)] }]);
+    expect(findColony(r.state, colony.planetId)!.empireId).toBe("b");
+    expect(r.events.find((e) => e.type === "Invasion")).toMatchObject({ success: false });
+    expect(findFleet(r.state, landers.id)).toBeUndefined();
+  });
+
+  it("can't land while the colony's guns are firing, but can once warships silence them", () => {
+    const { s, b, colony } = setup(true);
+    const landers = troopers(s, "a", 2, b.homeSystemId);
+    // Alone, the landers are shot to pieces (or, if any survive, the landing is called off).
+    const alone = resolveTurn(s, [{ empireId: "a", commands: [invade(landers, colony.planetId)] }]);
+    expect(battles(alone.events)).toHaveLength(2);
+    expect(alone.events.some((e) => e.type === "Invasion")).toBe(false);
+    expect(findColony(alone.state, colony.planetId)!.empireId).toBe("b");
+
+    // With an escort strong enough to knock out the defences in one battle, the landing goes ahead.
+    const escort = picket(s, "a", 6, b.homeSystemId);
+    const merged = applyOrders(s, [
+      { empireId: "a", commands: [{ type: "MergeFleets", fleetId: landers.id, into: escort.id }, invade(escort, colony.planetId)] },
+    ]);
+    expect(merged.events).toHaveLength(0);
+    const r = resolveTurn(s, [
+      { empireId: "a", commands: [{ type: "MergeFleets", fleetId: landers.id, into: escort.id }, invade(escort, colony.planetId)] },
+    ]);
+    const battle = battles(r.events)[0]!;
+    expect(battle.report.final[`p${colony.planetId}`]).toBe(0);
+    expect(findColony(r.state, colony.planetId)!.empireId).toBe("a");
+  });
+
+  it("refuses orders without troops, or against your own colony", () => {
+    const { s, b, colony } = setup(false);
+    const p = picket(s, "a", 1, b.homeSystemId);
+    const reject = (c: Command) => applyOrders(s, [{ empireId: "a", commands: [c] }]).events[0];
+    expect(reject(invade(p, colony.planetId))).toMatchObject({ reason: "no troops in this fleet" });
+    const l = troopers(s, "a", 1, empire(s, "a").homeSystemId);
+    expect(reject(invade(l, empire(s, "a").homePlanetId))).toMatchObject({ reason: "there's no enemy colony there" });
+  });
+});
+
+describe("a scripted war", () => {
+  /** A attacks B's home with warships and landers; B defends with warships and a battery. */
+  function play(turns: number): { state: GameState; events: TurnEvent[] } {
+    let s = game("war-golden");
+    const target = empire(s, "b");
+    const home = findColony(s, target.homePlanetId)!;
+    home.tiles[home.tiles.findIndex((t) => t.building === null && t.terrain !== "rough")]!.building = "battery";
+    picket(s, "a", 5, empire(s, "a").homeSystemId);
+    troopers(s, "a", 2, empire(s, "a").homeSystemId);
+    picket(s, "b", 2, target.homeSystemId);
+    const events: TurnEvent[] = [];
+    for (let i = 0; i < turns; i++) {
+      const commands: Command[] = [];
+      for (const f of s.fleets.filter((x) => x.empireId === "a" && x.route.length === 0)) {
+        if (f.systemId !== target.homeSystemId) commands.push({ type: "MoveFleet", fleetId: f.id, to: target.homeSystemId });
+        else if (findColony(s, target.homePlanetId)!.empireId === "b") {
+          commands.push({ type: "Invade", fleetId: f.id, planetId: target.homePlanetId });
+        }
+      }
+      const r = resolveTurn(s, [{ empireId: "a", commands }]);
+      events.push(...r.events);
+      s = r.state;
+    }
+    return { state: s, events };
+  }
+
+  it("fights its way in and lands troops", () => {
+    const { state, events } = play(30);
+    expect(battles(events).length).toBeGreaterThan(0);
+    expect(events.some((e) => e.type === "Invasion")).toBe(true);
+    // A's 5 pickets against 2 pickets and a battery: B's warships shouldn't survive.
+    const b = empire(state, "b");
+    expect(state.fleets.some((f) => f.empireId === "b" && f.systemId === b.homeSystemId)).toBe(false);
+  });
+
+  it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
+    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"14e739df"`);
+  });
+});
+
+it("knows lanes (sanity for the war script)", () => {
+  expect(laneAdjacency(game().galaxy).every((n) => n.length > 0)).toBe(true);
+});

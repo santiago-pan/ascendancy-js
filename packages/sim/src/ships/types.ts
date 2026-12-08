@@ -17,6 +17,8 @@ export interface Ship {
   id: ShipId;
   /** One of the owning empire's designs. */
   design: DesignId;
+  /** Hit points lost and not yet repaired. */
+  damage: number;
 }
 
 /**
@@ -35,6 +37,8 @@ export interface Fleet {
   progress: number;
   /** A planet in this system the fleet will settle when the turn resolves. */
   colonize: PlanetId | null;
+  /** An enemy colony in this system the fleet's troops will storm when the turn resolves. */
+  invade: PlanetId | null;
   /** Sorted by id. */
   ships: Ship[];
 }

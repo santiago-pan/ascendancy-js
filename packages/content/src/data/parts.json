@@ -111,6 +111,6 @@
     "description": "Carries ground forces for planetary invasion.",
     "cost": 12,
     "ability": "troops",
-    "amount": 2
+    "amount": 4
   }
 }

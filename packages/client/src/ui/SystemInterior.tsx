@@ -4,7 +4,9 @@ import {
   type PlanetId,
   type SystemId,
   canSettle,
+  colonyDefense,
   findColony,
+  garrison,
   fleetStats,
   isStationary,
 } from "@game/sim";
@@ -90,6 +92,15 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
                 <dt>{owner.home ? "Homeworld" : "Colony"}</dt>
                 <dd style={{ color: hex(owner.color) }}>
                   {owner.empire.name} · {owner.colony.population} pop
+                </dd>
+                <dt>Defence</dt>
+                <dd>
+                  {(() => {
+                    const d = colonyDefense(owner.colony);
+                    return `${d.attack > 0 ? `guns ${d.attack}` : "no guns"} · ${d.structure} structure${
+                      d.shield ? ` · shield ${d.shield}` : ""
+                    } · garrison ${garrison(owner.colony)}`;
+                  })()}
                 </dd>
               </>
             )}

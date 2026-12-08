@@ -114,3 +114,25 @@ describe("ships", () => {
     expect(() => loadContent(c)).toThrow(/shipyardBuilding/);
   });
 });
+
+describe("combat", () => {
+  it("gives the colony core structure and troops but no guns, so scouts can pass peaceful colonies", () => {
+    const d = CONTENT.buildings[CONTENT.colony.coreBuilding]!.defense!;
+    expect(d.attack).toBe(0);
+    expect(d.structure).toBeGreaterThan(0);
+    expect(d.troops).toBeGreaterThan(0);
+  });
+
+  it("unlocks every defence building with armament through research", () => {
+    const unlocked = new Set(Object.values(CONTENT.techs).flatMap((t) => t.unlocks.buildings));
+    for (const [id, b] of Object.entries(CONTENT.buildings)) {
+      if (b.defense && b.buildable) expect(unlocked.has(id)).toBe(true);
+    }
+  });
+
+  it("rejects a negative defence value", () => {
+    const c = clone();
+    c.buildings.battery.defense.attack = -1;
+    expect(() => loadContent(c)).toThrow(/Invalid content/);
+  });
+});

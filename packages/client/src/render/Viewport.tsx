@@ -26,6 +26,8 @@ interface Props {
   selectedSystem: SystemId | null;
   selectedPlanet: PlanetId | null;
   selectedFleet: FleetId | null;
+  /** Systems where the player fought last turn. */
+  battleSystems: ReadonlySet<SystemId>;
   autoRotate: boolean;
   onSelectSystem(id: SystemId | null): void;
   onEnterSystem(id: SystemId): void;
@@ -147,6 +149,11 @@ export function Viewport(props: Props) {
   useEffect(() => {
     starmap.current?.setSelected(selectedSystem);
   }, [world, selectedSystem]);
+
+  const { battleSystems } = props;
+  useEffect(() => {
+    starmap.current?.setAlerts(battleSystems);
+  }, [world, battleSystems]);
 
   useEffect(() => {
     // Hold the cluster still while something is selected, so the panel and map agree.

@@ -386,7 +386,9 @@
       "p_field"
     ],
     "unlocks": {
-      "buildings": [],
+      "buildings": [
+        "shield_grid"
+      ],
       "parts": [
         "deflector"
       ]
@@ -535,7 +537,9 @@
       "s_logistics"
     ],
     "unlocks": {
-      "buildings": [],
+      "buildings": [
+        "battery"
+      ],
       "parts": [
         "troop_bay"
       ]

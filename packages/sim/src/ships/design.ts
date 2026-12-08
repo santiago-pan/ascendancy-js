@@ -23,9 +23,13 @@ export interface DesignStats {
   /** Lane distance per turn: thrust over mass, rounded down. 0 means it can't leave the system. */
   speed: number;
   attack: number;
+  /** Each weapon's attack, in slot order. */
+  weapons: number[];
   shield: number;
   armor: number;
   structure: number;
+  /** Structure plus armor. */
+  hp: number;
   colonize: number;
   sensor: number;
   troops: number;
@@ -42,9 +46,11 @@ export function designStats(d: { hull: PartId; parts: readonly PartId[] }): Desi
     thrust: 0,
     speed: 0,
     attack: 0,
+    weapons: [],
     shield: 0,
     armor: 0,
     structure: h.structure,
+    hp: 0,
     colonize: 0,
     sensor: 0,
     troops: 0,
@@ -58,6 +64,7 @@ export function designStats(d: { hull: PartId; parts: readonly PartId[] }): Desi
         break;
       case "weapon":
         s.attack += p.attack;
+        s.weapons.push(p.attack);
         break;
       case "shield":
         s.shield += p.shield;
@@ -73,6 +80,7 @@ export function designStats(d: { hull: PartId; parts: readonly PartId[] }): Desi
     }
   }
   s.speed = Math.floor(s.thrust / s.mass);
+  s.hp = s.structure + s.armor;
   return s;
 }
 

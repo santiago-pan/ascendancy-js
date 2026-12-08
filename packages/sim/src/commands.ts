@@ -41,7 +41,8 @@ export type Command =
   | Colonize
   | MergeFleets
   | SplitFleet
-  | RenameFleet;
+  | RenameFleet
+  | Invade;
 
 export interface RenameEmpire {
   type: "RenameEmpire";
@@ -131,6 +132,13 @@ export interface SplitFleet {
   type: "SplitFleet";
   fleetId: FleetId;
   ships: ShipId[];
+}
+
+/** Land the fleet's troops on an enemy colony in its system, when the turn resolves. */
+export interface Invade {
+  type: "Invade";
+  fleetId: FleetId;
+  planetId: PlanetId;
 }
 
 export interface RenameFleet {
@@ -268,6 +276,17 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (command.ships.length === fleet.ships.length) return fail("can't split off every ship");
       return ok;
     }
+    case "Invade": {
+      const fleet = ownFleet(state, empireId, command.fleetId);
+      if (!fleet) return fail("not your fleet");
+      if (!isStationary(fleet)) return fail("the fleet is on the move");
+      if (fleetStats(empire, fleet).troops === 0) return fail("no troops in this fleet");
+      const planet = Number.isInteger(command.planetId) ? state.galaxy.planets[command.planetId] : undefined;
+      if (!planet || planet.systemId !== fleet.systemId) return fail("the planet isn't in this system");
+      const colony = findColony(state, planet.id);
+      if (!colony || colony.empireId === empireId) return fail("there's no enemy colony there");
+      return ok;
+    }
     case "RenameFleet": {
       if (!ownFleet(state, empireId, command.fleetId)) return fail("not your fleet");
       const name = command.name.trim();
@@ -318,11 +337,19 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
       const fleet = findFleet(draft, command.fleetId)!;
       fleet.route = planRoute(draft, fleet, command.to)!;
       fleet.colonize = null;
+      fleet.invade = null;
       return;
     }
     case "Colonize": {
       const fleet = findFleet(draft, command.fleetId)!;
       fleet.colonize = command.planetId;
+      fleet.invade = null;
+      return;
+    }
+    case "Invade": {
+      const fleet = findFleet(draft, command.fleetId)!;
+      fleet.invade = command.planetId;
+      fleet.colonize = null;
       return;
     }
     case "MergeFleets": {
@@ -330,6 +357,7 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
       const into = findFleet(draft, command.into)!;
       into.ships = [...into.ships, ...fleet.ships].sort((a, b) => a.id - b.id);
       if (into.colonize === null) into.colonize = fleet.colonize;
+      if (into.invade === null) into.invade = fleet.invade;
       removeFleet(draft, fleet.id);
       return;
     }
@@ -339,6 +367,7 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
       const ships = fleet.ships.filter((s) => moving.has(s.id));
       fleet.ships = fleet.ships.filter((s) => !moving.has(s.id));
       fleet.colonize = null;
+      fleet.invade = null;
       const split: Fleet = {
         id: nextId(draft),
         empireId,
@@ -347,6 +376,7 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
         route: [],
         progress: 0,
         colonize: null,
+        invade: null,
         ships,
       };
       draft.fleets.push(split);

@@ -384,6 +384,6 @@ describe("a scripted 60-turn game with ships", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(60))).toMatchInlineSnapshot(`"1e95c1ad"`);
+    expect(checksum(play(60))).toMatchInlineSnapshot(`"3527083b"`);
   });
 });

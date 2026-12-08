@@ -22,6 +22,9 @@ export interface FleetStats {
   /** The slowest ship's speed. */
   speed: number;
   attack: number;
+  /** Troops carried, and the ships carrying them. */
+  troops: number;
+  troopShips: Ship[];
   /** Ships able to found a colony, lowest id first. */
   colonizers: Ship[];
   /** The longest sensor range aboard, in jumps. */
@@ -29,13 +32,17 @@ export interface FleetStats {
 }
 
 export function fleetStats(empire: Empire, fleet: Fleet): FleetStats {
-  const stats: FleetStats = { speed: Infinity, attack: 0, colonizers: [], sensor: 0 };
+  const stats: FleetStats = { speed: Infinity, attack: 0, troops: 0, troopShips: [], colonizers: [], sensor: 0 };
   for (const ship of fleet.ships) {
     const s = shipStats(empire, ship);
     stats.speed = Math.min(stats.speed, s.speed);
     stats.attack += s.attack;
     stats.sensor = Math.max(stats.sensor, s.sensor);
     if (s.colonize > 0) stats.colonizers.push(ship);
+    if (s.troops > 0) {
+      stats.troops += s.troops;
+      stats.troopShips.push(ship);
+    }
   }
   if (stats.speed === Infinity) stats.speed = 0;
   return stats;
@@ -70,7 +77,8 @@ export function spawnFleet(state: GameState, empire: Empire, systemId: SystemId,
     route: [],
     progress: 0,
     colonize: null,
-    ships: designs.map((design) => ({ id: nextId(state), design })),
+    invade: null,
+    ships: designs.map((design) => ({ id: nextId(state), design, damage: 0 })),
   };
   state.fleets.push(fleet);
   return fleet;

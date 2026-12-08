@@ -1,0 +1,6 @@
+{
+  "maxRounds": 6,
+  "minDamage": 1,
+  "troopsPerPop": 2,
+  "fieldRepair": 2
+}

@@ -13,7 +13,13 @@
     },
     "adjacency": [],
     "buildable": false,
-    "staffingPriority": 0
+    "staffingPriority": 0,
+    "defense": {
+      "attack": 0,
+      "shield": 0,
+      "structure": 20,
+      "troops": 2
+    }
   },
   "dwelling": {
     "name": "Dwelling Stack",
@@ -233,5 +239,39 @@
     "adjacency": [],
     "buildable": true,
     "staffingPriority": 5
+  },
+  "battery": {
+    "name": "Orbital Battery",
+    "description": "Guns in orbit and a garrison below. Fires on hostile ships in the system.",
+    "cost": 40,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5,
+    "defense": {
+      "attack": 6,
+      "shield": 0,
+      "structure": 30,
+      "troops": 4
+    }
+  },
+  "shield_grid": {
+    "name": "Shield Grid",
+    "description": "Projects a deflector over the colony's defences.",
+    "cost": 45,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5,
+    "defense": {
+      "attack": 0,
+      "shield": 3,
+      "structure": 20,
+      "troops": 0
+    }
   }
 }

@@ -3,6 +3,8 @@ import { growthPhase, productionPhase } from "./colony/phases";
 import type { ColonyYield } from "./colony/yield";
 import { type Command, type CommandBatch, applyCommand, validateCommand } from "./commands";
 import type { PlanetId, SystemId } from "./galaxy/types";
+import type { BattleReport } from "./combat/battle";
+import { combatPhase, invasionPhase } from "./combat/phases";
 import { colonizationPhase, movementPhase } from "./ships/phases";
 import type { DesignId, FleetId } from "./ships/types";
 import { cloneData } from "./hash";
@@ -10,7 +12,7 @@ import { Rng } from "./rng";
 import { type EmpireId, type GameState, compareIds } from "./state";
 import { researchPhase } from "./tech/phase";
 
-export { colonizationPhase, growthPhase, movementPhase, productionPhase, researchPhase };
+export { colonizationPhase, combatPhase, growthPhase, invasionPhase, movementPhase, productionPhase, researchPhase };
 
 /** Things that happened during a turn, for the UI and the log. Plain data. */
 export type TurnEvent =
@@ -27,7 +29,23 @@ export type TurnEvent =
   | { type: "FleetArrived"; empireId: EmpireId; fleetId: FleetId; systemId: SystemId }
   | { type: "SystemExplored"; empireId: EmpireId; systemId: SystemId }
   | { type: "ColonyFounded"; empireId: EmpireId; planetId: PlanetId; fleetId: FleetId }
-  | { type: "ColonizeFailed"; empireId: EmpireId; planetId: PlanetId; fleetId: FleetId; reason: string };
+  | { type: "ColonizeFailed"; empireId: EmpireId; planetId: PlanetId; fleetId: FleetId; reason: string }
+  | { type: "FleetBlockaded"; empireId: EmpireId; fleetId: FleetId; systemId: SystemId }
+  /** One per empire that took part; they share the report. */
+  | { type: "Battle"; empireId: EmpireId; systemId: SystemId; report: BattleReport }
+  | { type: "InvasionAborted"; empireId: EmpireId; fleetId: FleetId; planetId: PlanetId; reason: string }
+  /** Sent to both attacker and defender. */
+  | {
+      type: "Invasion";
+      empireId: EmpireId;
+      planetId: PlanetId;
+      attacker: EmpireId;
+      defender: EmpireId;
+      troops: number;
+      garrison: number;
+      success: boolean;
+    }
+  | { type: "EmpireEliminated"; empireId: EmpireId };
 
 export interface TurnContext {
   /** The single RNG stream for this turn. Phases must draw only from this. */
@@ -35,6 +53,8 @@ export interface TurnContext {
   events: TurnEvent[];
   /** Each colony's yield, computed once in production and reused by later phases. */
   colonyYields: Map<PlanetId, ColonyYield>;
+  /** Colonies whose defences were knocked out in battle this turn. */
+  suppressed: Set<PlanetId>;
 }
 
 /** A phase mutates the draft state. It must be deterministic given (draft, ctx.rng). */
@@ -67,7 +87,6 @@ export const ordersPhase = (batches: readonly CommandBatch[]): Phase => (draft, 
 
 // Phases that arrive in later milestones. They're listed here so the order is
 // fixed from the start; each is a no-op until its milestone fills it in.
-export const combatPhase: Phase = () => {}; // M6
 export const diplomacyPhase: Phase = () => {}; // M8
 export const eventsPhase: Phase = () => {}; // M9
 
@@ -79,6 +98,7 @@ export const TURN_PHASES: readonly Phase[] = [
   colonizationPhase,
   movementPhase,
   combatPhase,
+  invasionPhase,
   diplomacyPhase,
   eventsPhase,
 ];
@@ -92,7 +112,7 @@ function checkBatches(batches: readonly CommandBatch[]): void {
 }
 
 function newContext(draft: GameState): TurnContext {
-  return { rng: Rng.fromState(draft.rng), events: [], colonyYields: new Map() };
+  return { rng: Rng.fromState(draft.rng), events: [], colonyYields: new Map(), suppressed: new Set() };
 }
 
 /**

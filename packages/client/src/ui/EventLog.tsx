@@ -1,5 +1,8 @@
 import { CONTENT } from "@game/content";
-import type { GameState, TurnEvent } from "@game/sim";
+import type { BattleReport, GameState, TurnEvent } from "@game/sim";
+import { empireName } from "../game/knowledge";
+import { PLAYER_ID } from "../game/player";
+import { battleOutcome } from "./battle/BattleViewer";
 
 interface Props {
   game: GameState;
@@ -9,6 +12,7 @@ interface Props {
   onOpenResearch(): void;
   onSelectFleet(id: number): void;
   onSelectSystem(id: number): void;
+  onViewBattle(report: BattleReport): void;
   onClose(): void;
 }
 
@@ -18,6 +22,8 @@ interface Line {
   research?: boolean;
   fleetId?: number;
   systemId?: number;
+  battle?: BattleReport;
+  tone?: "good" | "bad";
 }
 
 function describe(game: GameState, e: TurnEvent): Line | null {
@@ -49,6 +55,34 @@ function describe(game: GameState, e: TurnEvent): Line | null {
       return { text: `Founded a colony on ${planet(e.planetId)}`, planetId: e.planetId };
     case "ColonizeFailed":
       return { text: `Couldn't settle ${planet(e.planetId)}: ${e.reason}` };
+    case "FleetBlockaded":
+      return { text: `${fleet(e.fleetId)?.name ?? "A fleet"} was stopped by enemies at ${system(e.systemId)}`, systemId: e.systemId, tone: "bad" };
+    case "Battle": {
+      const outcome = battleOutcome(e.report);
+      const word = outcome === "victory" ? "Victory" : outcome === "defeat" ? "Defeat" : "Battle";
+      return {
+        text: `${word} at ${system(e.systemId)} — view battle`,
+        battle: e.report,
+        ...(outcome === "draw" ? {} : { tone: outcome === "victory" ? "good" : "bad" }),
+      };
+    }
+    case "Invasion": {
+      const mine = e.attacker === PLAYER_ID;
+      const them = empireName(game, mine ? e.defender : e.attacker);
+      const odds = `${e.troops} troops against ${e.garrison}`;
+      if (mine) {
+        return e.success
+          ? { text: `Captured ${planet(e.planetId)} from ${them} (${odds})`, planetId: e.planetId, tone: "good" }
+          : { text: `Invasion of ${planet(e.planetId)} repelled (${odds})`, tone: "bad" };
+      }
+      return e.success
+        ? { text: `${them} captured ${planet(e.planetId)} (${odds})`, tone: "bad" }
+        : { text: `${planet(e.planetId)} repelled an invasion by ${them} (${odds})`, planetId: e.planetId, tone: "good" };
+    }
+    case "InvasionAborted":
+      return { text: `Landing on ${planet(e.planetId)} called off: ${e.reason}`, tone: "bad" };
+    case "EmpireEliminated":
+      return { text: `${empireName(game, e.empireId)} has been eliminated`, tone: e.empireId === PLAYER_ID ? "bad" : "good" };
     case "CommandRejected":
       return { text: `Order rejected: ${e.reason}` };
     default:
@@ -58,7 +92,7 @@ function describe(game: GameState, e: TurnEvent): Line | null {
 
 /** The player's report for the turn that just ended. */
 export function EventLog(props: Props) {
-  const { game, turn, events, onOpenColony, onOpenResearch, onSelectFleet, onSelectSystem, onClose } = props;
+  const { game, turn, events, onOpenColony, onOpenResearch, onSelectFleet, onSelectSystem, onViewBattle, onClose } = props;
   const lines = events.map((e) => describe(game, e)).filter((x) => x !== null);
   return (
     <aside className="eventlog panel">
@@ -71,8 +105,12 @@ export function EventLog(props: Props) {
       ) : (
         <ul>
           {lines.map((l, i) => (
-            <li key={i}>
-              {l.research ? (
+            <li key={i} className={l.tone ?? ""}>
+              {l.battle ? (
+                <button className="link" onClick={() => onViewBattle(l.battle!)}>
+                  {l.text}
+                </button>
+              ) : l.research ? (
                 <button className="link" onClick={onOpenResearch}>
                   {l.text}
                 </button>

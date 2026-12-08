@@ -5,6 +5,7 @@ import { compareIds, findColony, findEmpire } from "../state";
 import type { Phase } from "../turn";
 import { explore, systemsInRange } from "./explore";
 import { fleetStats, isStationary, removeFleet } from "./fleet";
+import { hostileArmedPresence } from "../combat/presence";
 import { advance, laneLengths } from "./route";
 import type { Fleet } from "./types";
 
@@ -54,7 +55,11 @@ export const colonizationPhase: Phase = (draft, ctx) => {
   }
 };
 
-/** Movement: every fleet with a route travels its speed along it, exploring each system it reaches. */
+/**
+ * Movement: every fleet with a route travels its speed along it, exploring each
+ * system it reaches. Entering a system held by armed enemies stops it there
+ * for the turn, so it has to fight its way through.
+ */
 export const movementPhase: Phase = (draft, ctx) => {
   const lengths = laneLengths(draft.galaxy);
   for (const fleet of draft.fleets) {
@@ -62,8 +67,15 @@ export const movementPhase: Phase = (draft, ctx) => {
     const empire = findEmpire(draft, fleet.empireId);
     if (!empire || empire.eliminated) continue;
     const { speed, sensor } = fleetStats(empire, fleet);
-    advance(lengths, fleet, speed, (system) => explore(empire, systemsInRange(draft.galaxy, system, sensor), ctx.events));
-    if (fleet.route.length === 0) {
+    let blockaded = false;
+    advance(lengths, fleet, speed, (system) => {
+      explore(empire, systemsInRange(draft.galaxy, system, sensor), ctx.events);
+      blockaded = fleet.route.length > 0 && hostileArmedPresence(draft, fleet.empireId, system);
+      return blockaded;
+    });
+    if (blockaded) {
+      ctx.events.push({ type: "FleetBlockaded", empireId: fleet.empireId, fleetId: fleet.id, systemId: fleet.systemId });
+    } else if (fleet.route.length === 0) {
       ctx.events.push({ type: "FleetArrived", empireId: fleet.empireId, fleetId: fleet.id, systemId: fleet.systemId });
     }
   }

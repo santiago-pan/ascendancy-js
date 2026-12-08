@@ -344,6 +344,6 @@ describe("a scripted 60-turn homeworld", () => {
   });
 
   it("is pinned to a golden checksum (update only when colony rules change on purpose)", () => {
-    expect(checksum(play(60))).toMatchInlineSnapshot(`"083f1a6d"`);
+    expect(checksum(play(60))).toMatchInlineSnapshot(`"d64866f6"`);
   });
 });
