@@ -1,6 +1,7 @@
 import { CONTENT } from "@game/content";
 import { designStats } from "../ships/design";
 import { findDesign, spawnFleet } from "../ships/fleet";
+import { tradeBonus } from "../diplomacy/relations";
 import { empireModifiers, findEmpire } from "../state";
 import { isTerrainBuildable } from "../tech/modifiers";
 import type { Phase } from "../turn";
@@ -23,7 +24,8 @@ export const productionPhase: Phase = (draft, ctx) => {
     empire.stockpile.research += y.total.research;
     empire.stockpile.influence += y.total.influence;
 
-    colony.progress += y.total.industry;
+    // Trade treaties add a share on top of what the colony makes.
+    colony.progress += y.total.industry + Math.floor((y.total.industry * tradeBonus(draft, empire.id)) / 100);
     const systemId = draft.galaxy.planets[colony.planetId]!.systemId;
     while (colony.queue.length > 0) {
       const head = colony.queue[0]!;

@@ -1,6 +1,7 @@
 import { canSettle } from "../colony/surface";
 import { foundColony } from "../colony/found";
 import type { PlanetId } from "../galaxy/types";
+import { hasAbility } from "../diplomacy/relations";
 import { compareIds, findColony, findEmpire } from "../state";
 import type { Phase } from "../turn";
 import { explore, systemsInRange } from "./explore";
@@ -35,7 +36,7 @@ export const colonizationPhase: Phase = (draft, ctx) => {
       const empire = findEmpire(draft, fleet.empireId);
       const colonizer = empire && !empire.eliminated ? fleetStats(empire, fleet).colonizers[0] : undefined;
       if (!colonizer || !isStationary(fleet) || fleet.systemId !== planet.systemId) fail(fleet, "the fleet can't settle it");
-      else if (findColony(draft, planetId) || !canSettle(planet)) fail(fleet, "the planet can't be settled");
+      else if (findColony(draft, planetId) || !canSettle(planet, empire)) fail(fleet, "the planet can't be settled");
       else if (byEmpire.has(fleet.empireId)) fail(fleet, "another of your fleets is settling it");
       else byEmpire.set(fleet.empireId, { fleet, ship: colonizer.id });
     }
@@ -67,10 +68,11 @@ export const movementPhase: Phase = (draft, ctx) => {
     const empire = findEmpire(draft, fleet.empireId);
     if (!empire || empire.eliminated) continue;
     const { speed, sensor } = fleetStats(empire, fleet);
+    const phasing = hasAbility(empire, "phaseDrives");
     let blockaded = false;
     advance(lengths, fleet, speed, (system) => {
       explore(empire, systemsInRange(draft.galaxy, system, sensor), ctx.events);
-      blockaded = fleet.route.length > 0 && hostileArmedPresence(draft, fleet.empireId, system);
+      blockaded = !phasing && fleet.route.length > 0 && hostileArmedPresence(draft, fleet.empireId, system);
       return blockaded;
     });
     if (blockaded) {

@@ -1,4 +1,14 @@
-import { type BuildingId, CONTENT, type PartId, type TechId } from "@game/content";
+import { type BuildingId, CONTENT, type PartId, TREATY_IDS, type TechId, type TreatyId } from "@game/content";
+import {
+  adjustAttitude,
+  atWar,
+  contacts,
+  findRelation,
+  hasTreaty,
+  haveMet,
+  signTreaty,
+  treatyProblem,
+} from "./diplomacy/relations";
 import { hasShipyard } from "./colony/phases";
 import { canSettle } from "./colony/surface";
 import type { PlanetId, SystemId } from "./galaxy/types";
@@ -42,7 +52,12 @@ export type Command =
   | MergeFleets
   | SplitFleet
   | RenameFleet
-  | Invade;
+  | Invade
+  | ProposeTreaty
+  | AcceptProposal
+  | DeclareWar
+  | CancelTreaty
+  | GiftInfluence;
 
 export interface RenameEmpire {
   type: "RenameEmpire";
@@ -145,6 +160,40 @@ export interface RenameFleet {
   type: "RenameFleet";
   fleetId: FleetId;
   name: string;
+}
+
+/** Offer a treaty, paying its influence now. The other empire can accept it during the next turn. */
+export interface ProposeTreaty {
+  type: "ProposeTreaty";
+  to: EmpireId;
+  treaty: TreatyId;
+}
+
+/** Accept a treaty another empire offered last turn. */
+export interface AcceptProposal {
+  type: "AcceptProposal";
+  from: EmpireId;
+  treaty: TreatyId;
+}
+
+/** Go to war. Any treaties with them end, and breaking a peace costs standing with everyone who knows you. */
+export interface DeclareWar {
+  type: "DeclareWar";
+  on: EmpireId;
+}
+
+/** End a trade, research or alliance treaty. (Peace ends only by declaring war.) */
+export interface CancelTreaty {
+  type: "CancelTreaty";
+  with: EmpireId;
+  treaty: Exclude<TreatyId, "peace">;
+}
+
+/** Give influence to another empire, which warms them to you. */
+export interface GiftInfluence {
+  type: "GiftInfluence";
+  to: EmpireId;
+  amount: number;
 }
 
 /** One empire's orders for one turn. */
@@ -254,7 +303,7 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       const planet = Number.isInteger(command.planetId) ? state.galaxy.planets[command.planetId] : undefined;
       if (!planet || planet.systemId !== fleet.systemId) return fail("the planet isn't in this system");
       if (findColony(state, planet.id)) return fail("the planet is already settled");
-      if (!canSettle(planet)) return fail("the planet can't be settled");
+      if (!canSettle(planet, empire)) return fail("the planet can't be settled");
       return ok;
     }
     case "MergeFleets": {
@@ -285,6 +334,46 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (!planet || planet.systemId !== fleet.systemId) return fail("the planet isn't in this system");
       const colony = findColony(state, planet.id);
       if (!colony || colony.empireId === empireId) return fail("there's no enemy colony there");
+      if (!atWar(state, empireId, colony.empireId)) return fail("you're not at war with them");
+      return ok;
+    }
+    case "ProposeTreaty": {
+      if (!TREATY_IDS.includes(command.treaty)) return fail("no such treaty");
+      if (!activeOther(state, empireId, command.to)) return fail("no such empire");
+      const problem = treatyProblem(findRelation(state, empireId, command.to), command.treaty);
+      if (problem) return fail(problem);
+      if (state.proposals.some((p) => p.from === empireId && p.to === command.to && p.treaty === command.treaty)) {
+        return fail("you've already offered that");
+      }
+      const cost = CONTENT.diplomacy.treatyCost[command.treaty];
+      if (empire.stockpile.influence < cost) return fail(`needs ${cost} influence`);
+      return ok;
+    }
+    case "AcceptProposal": {
+      const p = state.proposals.find((x) => x.from === command.from && x.to === empireId && x.treaty === command.treaty);
+      if (!p) return fail("no such offer");
+      if (p.turn >= state.turn) return fail("the offer arrives at the end of the turn");
+      if (!activeOther(state, empireId, command.from)) return fail("no such empire");
+      const problem = treatyProblem(findRelation(state, empireId, command.from), command.treaty);
+      return problem ? fail(problem) : ok;
+    }
+    case "DeclareWar": {
+      if (!activeOther(state, empireId, command.on)) return fail("no such empire");
+      const r = findRelation(state, empireId, command.on);
+      if (!r) return fail("you haven't met them");
+      if (r.stance === "war") return fail("you're already at war");
+      return ok;
+    }
+    case "CancelTreaty": {
+      if (!["trade", "research", "alliance"].includes(command.treaty)) return fail("that treaty can't be cancelled");
+      if (!hasTreaty(findRelation(state, empireId, command.with), command.treaty)) return fail("no such treaty");
+      return ok;
+    }
+    case "GiftInfluence": {
+      if (!activeOther(state, empireId, command.to)) return fail("no such empire");
+      if (!haveMet(state, empireId, command.to)) return fail("you haven't met them");
+      if (!Number.isInteger(command.amount) || command.amount <= 0) return fail("bad amount");
+      if (empire.stockpile.influence < command.amount) return fail("not enough influence");
       return ok;
     }
     case "RenameFleet": {
@@ -385,9 +474,64 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
     case "RenameFleet":
       findFleet(draft, command.fleetId)!.name = command.name.trim();
       return;
+    case "ProposeTreaty":
+      empire.stockpile.influence -= CONTENT.diplomacy.treatyCost[command.treaty];
+      draft.proposals.push({ from: empireId, to: command.to, treaty: command.treaty, turn: draft.turn });
+      return;
+    case "AcceptProposal": {
+      // Theirs, and ours to them for the same thing if we'd both offered it.
+      const pair = new Set([empireId, command.from]);
+      draft.proposals = draft.proposals.filter(
+        (p) => !(pair.has(p.from) && pair.has(p.to) && p.treaty === command.treaty),
+      );
+      signTreaty(findRelation(draft, empireId, command.from)!, command.treaty, draft.turn);
+      return;
+    }
+    case "DeclareWar": {
+      const r = findRelation(draft, empireId, command.on)!;
+      const a = CONTENT.diplomacy.attitude;
+      if (hasTreaty(r, "peace")) {
+        adjustAttitude(r, command.on, a.betrayed);
+        for (const other of contacts(draft, empireId)) {
+          if (other !== command.on) adjustAttitude(findRelation(draft, other, empireId)!, other, a.witnessBetrayal);
+        }
+      }
+      r.stance = "war";
+      r.since = draft.turn;
+      r.trade = false;
+      r.research = false;
+      draft.proposals = draft.proposals.filter(
+        (p) => !((p.from === empireId && p.to === command.on) || (p.from === command.on && p.to === empireId)),
+      );
+      return;
+    }
+    case "CancelTreaty": {
+      const r = findRelation(draft, empireId, command.with)!;
+      if (command.treaty === "alliance") {
+        r.stance = "peace";
+        r.since = draft.turn;
+      }
+      else r[command.treaty] = false;
+      return;
+    }
+    case "GiftInfluence": {
+      empire.stockpile.influence -= command.amount;
+      findEmpire(draft, command.to)!.stockpile.influence += command.amount;
+      adjustAttitude(
+        findRelation(draft, empireId, command.to)!,
+        command.to,
+        Math.floor(command.amount / CONTENT.diplomacy.attitude.influencePerPoint),
+      );
+      return;
+    }
     default:
       assertNever(command);
   }
+}
+
+function activeOther(state: GameState, empireId: EmpireId, other: EmpireId): boolean {
+  const e = findEmpire(state, other);
+  return other !== empireId && !!e && !e.eliminated;
 }
 
 function ownFleet(state: GameState, empireId: EmpireId, id: FleetId): Fleet | undefined {

@@ -14,7 +14,7 @@ import { type TurnEvent, applyOrders, resolveTurn } from "../src/turn";
 
 function game(empires = 1, seed = "ship-tests"): GameState {
   const ids = ["a", "b", "c", "d"].slice(0, empires);
-  return createGame({ seed, galaxySize: "small", empires: ids.map((id) => ({ id, name: id.toUpperCase() })) });
+  return createGame({ seed, galaxySize: "small", empires: ids.map((id) => ({ id, name: id.toUpperCase(), species: "quorra" })) });
 }
 
 const empire = (s: GameState, id = "a"): Empire => s.empires.find((e) => e.id === id)!;
@@ -384,6 +384,6 @@ describe("a scripted 60-turn game with ships", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(60))).toMatchInlineSnapshot(`"3527083b"`);
+    expect(checksum(play(60))).toMatchInlineSnapshot(`"93881910"`);
   });
 });

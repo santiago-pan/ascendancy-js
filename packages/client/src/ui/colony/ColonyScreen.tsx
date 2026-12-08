@@ -18,6 +18,7 @@ import {
   generateSurface,
   freeWorkers,
   placementGain,
+  tradeBonus,
   validateCommand,
 } from "@game/sim";
 import { useEffect, useMemo, useState } from "react";
@@ -334,11 +335,17 @@ function QueuePanel({
   yields: ColonyYield;
   onCancel(i: number): void;
 }) {
-  const industry = yields.total.industry;
+  const trade = tradeBonus(game, colony.empireId);
+  const industry = yields.total.industry + Math.floor((yields.total.industry * trade) / 100);
   let cumulative = -colony.progress;
   return (
     <>
       <h3>Construction queue</h3>
+      {trade > 0 && (
+        <p className="muted tiny">
+          {industry} industry a turn, with +{trade}% from trade
+        </p>
+      )}
       {colony.queue.length === 0 ? (
         <p className="muted small">Empty. Industry with nothing to build is lost.</p>
       ) : (

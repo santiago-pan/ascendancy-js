@@ -1,6 +1,7 @@
 import type { Galaxy, SystemId } from "../galaxy/types";
 import type { Empire, GameState } from "../state";
 import type { TurnEvent } from "../turn";
+import { allies } from "../diplomacy/relations";
 import { fleetStats, inTransit } from "./fleet";
 
 /** Systems within `range` jumps of `from`, including it. */
@@ -37,9 +38,15 @@ export function explore(empire: Empire, systems: readonly SystemId[], events?: T
 
 /**
  * Systems an empire can see right now: where it has colonies, where its
- * fleets sit, and what their sensors reach.
+ * fleets sit, and what their sensors reach; and the same for its allies.
  */
 export function visibleSystems(state: GameState, empireId: string): Set<SystemId> {
+  const seen = ownVision(state, empireId);
+  for (const ally of allies(state, empireId)) for (const s of ownVision(state, ally)) seen.add(s);
+  return seen;
+}
+
+function ownVision(state: GameState, empireId: string): Set<SystemId> {
   const seen = new Set<SystemId>();
   for (const c of state.colonies) if (c.empireId === empireId) seen.add(state.galaxy.planets[c.planetId]!.systemId);
   const empire = state.empires.find((e) => e.id === empireId);

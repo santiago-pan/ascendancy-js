@@ -59,7 +59,7 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
   const settleable =
     stationary && stats.colonizers.length > 0
       ? game.galaxy.systems[fleet.systemId]!.planetIds.filter(
-          (pid) => canSettle(game.galaxy.planets[pid]!) && !findColony(game, pid),
+          (pid) => canSettle(game.galaxy.planets[pid]!, player(game)) && !findColony(game, pid),
         )
       : [];
   const targets =

@@ -3,10 +3,14 @@ import {
   type CommandBatch,
   type GameState,
   type TurnEvent,
+  addRelation,
   checksum,
   cloneData,
   createGame,
+  hopDistances,
+  laneAdjacency,
   resolveTurn,
+  spawnFleet,
   visibleSystems,
 } from "@game/sim";
 import { describe, expect, it } from "vitest";
@@ -40,11 +44,10 @@ const count = (type: TurnEvent["type"], empireId?: string) =>
   long.events.filter((e) => e.type === type && (empireId === undefined || e.empireId === empireId)).length;
 
 describe("personalities", () => {
-  it("are assigned from the seed and empire id, and always exist", () => {
-    for (const id of ["e1", "e2", "e3", "e4"]) {
-      const p = personalityFor("ai-tests", id);
-      expect(CONTENT.ai.personalities[p]).toBeDefined();
-      expect(personalityFor("ai-tests", id)).toBe(p);
+  it("come from each empire's species", () => {
+    const state = newGame("ai-tests");
+    for (const e of state.empires) {
+      expect(personalityFor(state, e.id)).toBe(CONTENT.species[e.species]!.personality);
     }
   });
 
@@ -112,6 +115,66 @@ describe("planTurn", () => {
   });
 });
 
+describe("diplomacy", () => {
+  /** Two empires that know each other, standing as given, each with the other's home explored. */
+  function pair(stance: "neutral" | "peace" | "war", feel: [number, number]) {
+    const s = newGame("ai-diplomacy-6", 2, "small") // homes four jumps apart;
+    const [e1, e2] = s.empires as [GameState["empires"][0], GameState["empires"][0]];
+    addRelation(s, { a: "e1", b: "e2", met: 1, since: 1, stance, trade: false, research: false, attitude: feel });
+    e1.explored.push(e2.homeSystemId);
+    e2.explored.push(e1.homeSystemId);
+    return { s, e1, e2 };
+  }
+  const types = (commands: { type: string }[]) => commands.map((c) => c.type);
+
+  it("takes up offers from empires it likes, and ignores them from ones it doesn't", () => {
+    for (const [feel, accepts] of [[40, true], [-40, false]] as const) {
+      const { s } = pair("peace", [feel, 0]);
+      s.proposals.push({ from: "e2", to: "e1", treaty: "trade", turn: s.turn - 1 });
+      expect(planTurn(s, "e1", "builder").some((c) => c.type === "AcceptProposal"), String(feel)).toBe(accepts);
+    }
+  });
+
+  it("offers peace to someone it doesn't mind, when it has the influence", () => {
+    const { s, e1 } = pair("neutral", [20, 0]);
+    e1.stockpile.influence = 0;
+    expect(types(planTurn(s, "e1", "scholar"))).not.toContain("ProposeTreaty");
+    e1.stockpile.influence = 100;
+    expect(planTurn(s, "e1", "scholar")).toContainEqual({ type: "ProposeTreaty", to: "e2", treaty: "peace" });
+  });
+
+  it("goes to war with a neighbour it dislikes when its fleet is strong enough, and not otherwise", () => {
+    const { s, e1, e2 } = pair("neutral", [-15, 0]);
+    const adj = laneAdjacency(s.galaxy);
+    expect(hopDistances(adj, e1.homeSystemId)[e2.homeSystemId]).toBeLessThanOrEqual(CONTENT.ai.diplomacy.warReach);
+    s.fleets = s.fleets.filter((f) => f.empireId !== "e1");
+    expect(types(planTurn(s, "e1", "warlord"))).not.toContain("DeclareWar"); // no warships
+    const picket = e1.designs.find((d) => d.name === "Picket")!;
+    spawnFleet(s, e1, e1.homeSystemId, Array.from({ length: 8 }, () => picket.id));
+    expect(planTurn(s, "e1", "warlord")).toContainEqual({ type: "DeclareWar", on: "e2" });
+    // A trusting scholar feels better about the same neighbour and stays at peace.
+    expect(types(planTurn(s, "e1", "scholar"))).not.toContain("DeclareWar");
+  });
+
+  it("keeps a fresh peace, and doesn't send its army against empires it isn't at war with", () => {
+    const { s, e1 } = pair("peace", [-80, 0]);
+    findRelationOf(s).since = s.turn;
+    const picket = e1.designs.find((d) => d.name === "Picket")!;
+    spawnFleet(s, e1, e1.homeSystemId, Array.from({ length: 8 }, () => picket.id));
+    const commands = planTurn(s, "e1", "warlord");
+    expect(types(commands)).not.toContain("DeclareWar");
+    expect(types(commands)).not.toContain("Invade");
+  });
+
+  it("happens in an AI-only game: contact, treaties and wars", () => {
+    expect(count("Contact")).toBeGreaterThan(0);
+    expect(count("TreatySigned")).toBeGreaterThan(0);
+    expect(count("WarDeclared")).toBeGreaterThan(0);
+  });
+});
+
+const findRelationOf = (s: GameState) => s.relations[0]!;
+
 describe("an AI-only game", () => {
   it("expands, researches and builds ships", () => {
     for (const e of long.state.empires) {
@@ -137,6 +200,6 @@ describe("an AI-only game", () => {
   });
 
   it("plays out the same every time (golden checksum)", () => {
-    expect(checksum(long.state)).toMatchInlineSnapshot(`"cbc0b8c0"`);
+    expect(checksum(long.state)).toMatchInlineSnapshot(`"6b336850"`);
   });
 });

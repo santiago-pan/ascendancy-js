@@ -2,7 +2,7 @@ import { CONTENT } from "@game/content";
 import { describe, expect, it } from "vitest";
 import { foundColony } from "../src/colony/found";
 import { HEX_DIRECTIONS, hexCount, hexDistance, hexIndex, hexesInRadius, neighbourIndexes } from "../src/colony/hex";
-import { generateSurface } from "../src/colony/surface";
+import { canSettle, generateSurface } from "../src/colony/surface";
 import type { Colony, Tile } from "../src/colony/types";
 import { colonyYield, freeWorkers, growthCost, placementDelta, placementGain } from "../src/colony/yield";
 import type { Command } from "../src/commands";
@@ -84,8 +84,13 @@ describe("surfaces", () => {
     }
   });
 
-  it("don't exist for gas giants", () => {
-    expect(generateSurface("seed", planet({ kind: "gas", size: "huge" }))).toBeNull();
+  it("exist for gas giants, but only a species that can may settle one", () => {
+    const gas = planet({ kind: "gas", size: "huge" });
+    expect(generateSurface("seed", gas)).not.toBeNull();
+    expect(canSettle(gas)).toBe(false);
+    expect(canSettle(gas, { species: "lithari" })).toBe(false);
+    expect(canSettle(gas, { species: "vaelune" })).toBe(true);
+    expect(canSettle(planet({ kind: "ice" }), { species: "lithari" })).toBe(true);
   });
 });
 
@@ -108,8 +113,9 @@ describe("foundColony", () => {
     expect(c.population).toBe(CONTENT.colony.minPopulation);
   });
 
-  it("refuses gas giants", () => {
-    expect(() => foundColony("seed", planet({ kind: "gas", size: "large" }), "a", false)).toThrow();
+  it("can found a colony on a gas giant (settling one is what's restricted)", () => {
+    const c = foundColony("seed", planet({ kind: "gas", size: "large" }), "a", false);
+    expect(c.tiles[hexIndex(c.radius, { q: 0, r: 0 })]!.building).toBe(CONTENT.colony.coreBuilding);
   });
 });
 
@@ -173,7 +179,7 @@ describe("colonyYield", () => {
 
 /** A one-empire game for exercising turn rules on the homeworld. */
 function soloGame(): { state: GameState; planetId: number } {
-  const state = createGame({ seed: "colony-tests", galaxySize: "small", empires: [{ id: "a", name: "A" }] });
+  const state = createGame({ seed: "colony-tests", galaxySize: "small", empires: [{ id: "a", name: "A", species: "quorra" }] });
   return { state, planetId: state.empires[0]!.homePlanetId };
 }
 
@@ -344,6 +350,6 @@ describe("a scripted 60-turn homeworld", () => {
   });
 
   it("is pinned to a golden checksum (update only when colony rules change on purpose)", () => {
-    expect(checksum(play(60))).toMatchInlineSnapshot(`"d64866f6"`);
+    expect(checksum(play(60))).toMatchInlineSnapshot(`"06b153f4"`);
   });
 });

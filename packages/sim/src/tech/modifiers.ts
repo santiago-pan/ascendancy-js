@@ -19,16 +19,20 @@ export const NO_MODIFIERS: EmpireModifiers = {
 
 const cache = new Map<string, EmpireModifiers>();
 
-/** Modifiers from a set of known techs. Pure and cached: the same techs always give the same result. */
-export function modifiersFor(known: readonly TechId[]): EmpireModifiers {
-  if (known.length === 0) return NO_MODIFIERS;
-  const key = [...known].sort().join(",");
+/**
+ * Modifiers from a set of known techs (and, for species that can, building on
+ * rough ground). Pure and cached: the same inputs always give the same result.
+ */
+export function modifiersFor(known: readonly TechId[], buildRough = false): EmpireModifiers {
+  if (known.length === 0 && !buildRough) return NO_MODIFIERS;
+  const key = [...known].sort().join(",") + (buildRough ? "|rough" : "");
   const cached = cache.get(key);
   if (cached) return cached;
 
   const output = new Map<BuildingId, Resources>();
   const housing = new Map<BuildingId, number>();
   const buildableTerrain = new Set<TerrainId>();
+  if (buildRough) buildableTerrain.add("rough");
   for (const id of known) {
     for (const e of CONTENT.techs[id]?.effects ?? []) {
       switch (e.type) {

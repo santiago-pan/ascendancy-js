@@ -1,6 +1,7 @@
 import { CONTENT } from "@game/content";
 import { designStats } from "../ships/design";
 import { findDesign, fleetStats, isStationary, removeFleet } from "../ships/fleet";
+import { atWar, hasAbility } from "../diplomacy/relations";
 import { findColony, findEmpire } from "../state";
 import type { Phase } from "../turn";
 import { type Combatant, battleLikely, fight } from "./battle";
@@ -60,10 +61,13 @@ export const combatPhase: Phase = (draft, ctx) => {
         hp: d.structure,
       });
     }
-    if (!battleLikely(combatants)) continue;
+    const hostile = (a: string, b: string) => atWar(draft, a, b);
+    if (!battleLikely(combatants, hostile)) continue;
 
-    const report = fight(systemId, combatants, ctx.rng, rules);
-    for (const c of combatants) {
+    // Only those at war with someone here take part; bystanders sit it out.
+    const fighting = combatants.filter((c) => combatants.some((o) => hostile(c.empireId, o.empireId)));
+    const report = fight(systemId, fighting, ctx.rng, rules, hostile);
+    for (const c of fighting) {
       if (c.kind === "colony") {
         if (c.hp === 0) ctx.suppressed.add(Number(c.key.slice(1)));
         continue;
@@ -84,15 +88,17 @@ export const combatPhase: Phase = (draft, ctx) => {
       draft.colonies.some(
         (c) => c.empireId === fleet.empireId && draft.galaxy.planets[c.planetId]!.systemId === fleet.systemId,
       );
+    const living = hasAbility(findEmpire(draft, fleet.empireId)!, "livingShips");
     for (const ship of fleet.ships) {
-      if (ship.damage > 0) ship.damage = home ? 0 : Math.max(0, ship.damage - rules.fieldRepair);
+      if (ship.damage > 0) ship.damage = home || living ? 0 : Math.max(0, ship.damage - rules.fieldRepair);
     }
   }
 };
 
 /**
- * Invasion: fleets ordered to storm a colony land their troops, if the
- * colony's guns are silent and no enemy warships guard the system. More
+ * Invasion: fleets ordered to storm a colony of an empire they're at war with
+ * land their troops, if the colony's guns are silent (unless they're boarders)
+ * and no enemy warships guard the system. More
  * troops than the garrison takes the colony. The troop ships are used up
  * either way. An empire left with no colonies and no fleets is eliminated.
  */
@@ -113,11 +119,13 @@ export const invasionPhase: Phase = (draft, ctx) => {
       fail("the fleet can't reach the planet");
       continue;
     }
-    if (!colony || colony.empireId === fleet.empireId) {
+    if (!colony || !atWar(draft, fleet.empireId, colony.empireId)) {
       fail("there's no enemy colony there");
       continue;
     }
-    const gunsActive = colonyDefense(colony).attack > 0 && !ctx.suppressed.has(planetId);
+    // Boarders land under fire; everyone else needs the guns silenced first.
+    const gunsActive =
+      colonyDefense(colony).attack > 0 && !ctx.suppressed.has(planetId) && !hasAbility(empire, "boarding");
     if (gunsActive || hostileArmedFleets(draft, fleet.empireId, fleet.systemId)) {
       fail("its defences are still active");
       continue;

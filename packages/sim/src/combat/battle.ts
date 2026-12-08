@@ -36,18 +36,19 @@ export interface BattleReport {
   final: Record<string, number>;
 }
 
-/** Whether two empires fight on sight. Every empire is hostile to every other until diplomacy (M8). */
-export function hostile(a: string, b: string): boolean {
-  return a !== b;
-}
+/** Whether two empires fire on each other. The sim passes empires at war; see `atWar`. */
+export type Hostility = (a: string, b: string) => boolean;
 
-function canFight(alive: readonly Combatant[]): boolean {
+/** Everyone against everyone: for battles outside a game, as in tests. */
+export const everyoneHostile: Hostility = (a, b) => a !== b;
+
+function canFight(alive: readonly Combatant[], hostile: Hostility): boolean {
   return alive.some((c) => c.weapons.length > 0 && alive.some((t) => hostile(c.empireId, t.empireId)));
 }
 
 /** Whether these combatants would fight at all. */
-export function battleLikely(combatants: readonly Combatant[]): boolean {
-  return canFight(combatants.filter((c) => c.hp > 0));
+export function battleLikely(combatants: readonly Combatant[], hostile: Hostility = everyoneHostile): boolean {
+  return canFight(combatants.filter((c) => c.hp > 0), hostile);
 }
 
 /**
@@ -59,7 +60,13 @@ export function battleLikely(combatants: readonly Combatant[]): boolean {
  *
  * Mutates the combatants' hp.
  */
-export function fight(systemId: number, combatants: Combatant[], rng: Rng, rules: CombatRules): BattleReport {
+export function fight(
+  systemId: number,
+  combatants: Combatant[],
+  rng: Rng,
+  rules: CombatRules,
+  hostile: Hostility = everyoneHostile,
+): BattleReport {
   const report: BattleReport = {
     systemId,
     empires: [...new Set(combatants.map((c) => c.empireId))].sort(),
@@ -70,7 +77,7 @@ export function fight(systemId: number, combatants: Combatant[], rng: Rng, rules
 
   for (let round = 0; round < rules.maxRounds; round++) {
     const alive = combatants.filter((c) => c.hp > 0);
-    if (!canFight(alive)) break;
+    if (!canFight(alive, hostile)) break;
     const shots: Shot[] = [];
     const damage = new Map<string, number>();
     for (const c of alive) {

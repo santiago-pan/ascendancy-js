@@ -19,6 +19,7 @@ import { ColonyScreen } from "./ui/colony/ColonyScreen";
 import { EmpireLegend } from "./ui/EmpireLegend";
 import { EventLog } from "./ui/EventLog";
 import { BattleViewer } from "./ui/battle/BattleViewer";
+import { DiplomacyScreen } from "./ui/diplomacy/DiplomacyScreen";
 import { FleetPanel } from "./ui/FleetPanel";
 import { ShipDesigner } from "./ui/ships/ShipDesigner";
 import { SystemHeader, SystemInterior } from "./ui/SystemInterior";
@@ -50,6 +51,7 @@ export function App() {
   const [selectedFleet, setSelectedFleet] = useState<FleetId | null>(null);
   const [techOpen, setTechOpen] = useState(false);
   const [designerOpen, setDesignerOpen] = useState(false);
+  const [diplomacyOpen, setDiplomacyOpen] = useState(false);
   const [battle, setBattle] = useState<BattleReport | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
 
@@ -66,6 +68,7 @@ export function App() {
     setSelectedFleet(null);
     setTechOpen(false);
     setDesignerOpen(false);
+    setDiplomacyOpen(false);
     setBattle(null);
   }, [config, world]);
 
@@ -84,12 +87,14 @@ export function App() {
       setColonyPlanet(null);
       setTechOpen(false);
       setDesignerOpen(false);
+      setDiplomacyOpen(false);
     }
   }, []);
 
-  const openOverlay = useCallback((which: "tech" | "designer" | null) => {
+  const openOverlay = useCallback((which: "tech" | "designer" | "diplomacy" | null) => {
     setTechOpen(which === "tech");
     setDesignerOpen(which === "designer");
+    setDiplomacyOpen(which === "diplomacy");
   }, []);
 
   const enterSystem = useCallback((id: SystemId, planet: PlanetId | null = null) => {
@@ -107,11 +112,10 @@ export function App() {
     (planetId: PlanetId) => {
       const systemId = game.galaxy.planets[planetId]!.systemId;
       enterSystem(systemId, planetId);
-      setTechOpen(false);
-      setDesignerOpen(false);
+      openOverlay(null);
       setColonyPlanet(planetId);
     },
-    [game, enterSystem],
+    [game, enterSystem, openOverlay],
   );
 
   // Development only: lets the browser console inspect and stage game states.
@@ -140,7 +144,7 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.target instanceof HTMLTextAreaElement) return;
-      const overlay = techOpen || designerOpen || battle !== null;
+      const overlay = techOpen || designerOpen || diplomacyOpen || battle !== null;
       if (e.key === "Escape") {
         if (battle) setBattle(null);
         else if (overlay) openOverlay(null);
@@ -154,13 +158,15 @@ export function App() {
         openOverlay(techOpen ? null : "tech");
       } else if (e.key === "d" || e.key === "D") {
         openOverlay(designerOpen ? null : "designer");
+      } else if (e.key === "e" || e.key === "E") {
+        openOverlay(diplomacyOpen ? null : "diplomacy");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, battle, enterSystem, backToMap, openOverlay]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay]);
 
-  const overlayOpen = techOpen || designerOpen || battle !== null;
+  const overlayOpen = techOpen || designerOpen || diplomacyOpen || battle !== null;
   const battleSystems = useMemo(
     () => new Set(report?.events.flatMap((e) => (e.type === "Battle" ? [e.systemId] : [])) ?? []),
     [report],
@@ -192,6 +198,7 @@ export function App() {
             onSelectSystem={setSelectedSystem}
             onSelectFleet={selectFleet}
             onOpenColony={openColony}
+            onOpenDiplomacy={() => openOverlay("diplomacy")}
           />
           {selectedFleet !== null ? (
             <FleetPanel
@@ -241,6 +248,7 @@ export function App() {
 
       {techOpen && <TechScreen game={view} onCommand={issue} onClose={() => setTechOpen(false)} />}
       {designerOpen && <ShipDesigner game={view} onCommand={issue} onClose={() => setDesignerOpen(false)} />}
+      {diplomacyOpen && <DiplomacyScreen game={view} onCommand={issue} onClose={() => setDiplomacyOpen(false)} />}
       {battle && <BattleViewer game={view} report={battle} onClose={() => setBattle(null)} />}
 
       {colonyPlanet !== null && !overlayOpen && (
@@ -254,6 +262,7 @@ export function App() {
           events={report.events}
           onOpenColony={openColony}
           onOpenResearch={() => openOverlay("tech")}
+          onOpenDiplomacy={() => openOverlay("diplomacy")}
           onSelectFleet={selectFleet}
           onSelectSystem={(id) => {
             backToMap();
@@ -271,6 +280,7 @@ export function App() {
         onEndTurn={endTurn}
         onOpenResearch={() => openOverlay(techOpen ? null : "tech")}
         onOpenDesigner={() => openOverlay(designerOpen ? null : "designer")}
+        onOpenDiplomacy={() => openOverlay(diplomacyOpen ? null : "diplomacy")}
       />
     </div>
   );

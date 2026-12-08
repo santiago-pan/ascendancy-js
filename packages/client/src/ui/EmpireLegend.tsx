@@ -1,6 +1,6 @@
 import { personalityFor } from "@game/ai";
 import { CONTENT } from "@game/content";
-import type { FleetId, GameState, PlanetId, SystemId } from "@game/sim";
+import { type FleetId, type GameState, type PlanetId, type SystemId, stanceBetween } from "@game/sim";
 import { fleetEta, myFleets } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
 import { empireColor, hex } from "../render/palette";
@@ -11,42 +11,58 @@ interface Props {
   onSelectSystem(id: SystemId): void;
   onSelectFleet(id: FleetId): void;
   onOpenColony(id: PlanetId): void;
+  onOpenDiplomacy(): void;
 }
 
-export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFleet, onOpenColony }: Props) {
+const STANCE_LABEL = { neutral: "neutral", war: "at war", peace: "at peace", alliance: "allied" } as const;
+
+export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFleet, onOpenColony, onOpenDiplomacy }: Props) {
   const fleets = myFleets(game);
   const system = (id: SystemId) => game.galaxy.systems[id]!.name;
   return (
     <aside className="legend panel">
-      <h3>Empires</h3>
+      <h3>
+        Empires{" "}
+        <button className="link small" onClick={onOpenDiplomacy} title="Open diplomacy (E)">
+          diplomacy →
+        </button>
+      </h3>
       <ul>
-        {game.empires.map((e, i) => (
-          <li key={e.id}>
-            <button
-              className={`link ${e.eliminated ? "eliminated" : ""}`}
-              onClick={() => onSelectSystem(e.homeSystemId)}
-            >
-              <span className="swatch" style={{ background: hex(empireColor(i)) }} />
-              {e.name}
-              {e.eliminated && <span className="muted"> · eliminated</span>}
-              {e.id === PLAYER_ID ? (
-                <span className="muted"> · {system(e.homeSystemId)}</span>
-              ) : (
-                !e.eliminated && (
-                  <span className="muted" title={CONTENT.ai.personalities[personalityFor(game.seed, e.id)]!.description}>
-                    {" "}
-                    · {CONTENT.ai.personalities[personalityFor(game.seed, e.id)]!.name}
-                  </span>
-                )
-              )}
-            </button>
-            {e.id === PLAYER_ID && (
-              <button className="link manage" onClick={() => onOpenColony(e.homePlanetId)}>
-                Manage homeworld →
+        {game.empires.map((e, i) => {
+          const stance = e.id === PLAYER_ID ? null : stanceBetween(game, PLAYER_ID, e.id);
+          const known = stance !== "unmet";
+          const species = CONTENT.species[e.species]!;
+          const persona = CONTENT.ai.personalities[personalityFor(game, e.id)]!;
+          return (
+            <li key={e.id}>
+              <button
+                className={`link ${e.eliminated ? "eliminated" : ""}`}
+                onClick={() => onSelectSystem(e.homeSystemId)}
+              >
+                <span className="swatch" style={{ background: hex(empireColor(i)) }} />
+                {e.name}
+                {e.eliminated && <span className="muted"> · eliminated</span>}
+                {e.id === PLAYER_ID && <span className="muted"> · {system(e.homeSystemId)}</span>}
               </button>
-            )}
-          </li>
-        ))}
+              {!e.eliminated && (
+                <div className="legend-sub muted small">
+                  {known ? (
+                    <span title={`${species.description} ${species.abilityText}`}>{species.name}</span>
+                  ) : (
+                    <span>not yet met</span>
+                  )}
+                  {e.id !== PLAYER_ID && known && <span title={persona.description}> · {persona.name}</span>}
+                  {stance && stance !== "unmet" && <span className={`stance ${stance}`}> · {STANCE_LABEL[stance]}</span>}
+                </div>
+              )}
+              {e.id === PLAYER_ID && (
+                <button className="link manage" onClick={() => onOpenColony(e.homePlanetId)}>
+                  Manage homeworld →
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
 
       <h3>Your fleets</h3>

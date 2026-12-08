@@ -1,5 +1,5 @@
 import type { Phase } from "../turn";
-import { tech } from "./research";
+import { techCost } from "./cost";
 
 /**
  * Research: each empire spends its research bank on the head of its queue,
@@ -12,7 +12,7 @@ export const researchPhase: Phase = (draft, ctx) => {
     const r = empire.research;
     while (r.queue.length > 0) {
       const head = r.queue[0]!;
-      const cost = tech(head).cost;
+      const cost = techCost(draft, empire, head);
       if (empire.stockpile.research < cost) break;
       empire.stockpile.research -= cost;
       r.queue.shift();

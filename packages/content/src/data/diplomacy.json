@@ -1,0 +1,20 @@
+{
+  "treatyCost": { "peace": 20, "trade": 30, "research": 40, "alliance": 60 },
+  "tradeIndustry": 10,
+  "tradeCap": 30,
+  "researchShare": 15,
+  "attitude": {
+    "limit": 100,
+    "drift": 1,
+    "border": -1,
+    "borderRange": 2,
+    "treaty": 1,
+    "war": -2,
+    "attacked": -10,
+    "captured": -30,
+    "betrayed": -40,
+    "witnessBetrayal": -15,
+    "influencePerPoint": 5,
+    "envoys": 25
+  }
+}

@@ -12,7 +12,7 @@ import {
   planRoute,
 } from "@game/sim";
 import { CONTENT } from "@game/content";
-import { type Ai, destination, issue, knownEnemyColonies, myColonies, myFleets, systemOf, visibleEnemyFleets } from "./context";
+import { type Ai, destination, issue, knownEnemyColonies, knownForeignColonies, myColonies, myFleets, systemOf, visibleEnemyFleets } from "./context";
 import { type Role, roleOf } from "./designs";
 import { pathAvoiding, planetValue } from "./map";
 
@@ -104,14 +104,14 @@ export function planSettlers(ai: Ai): { ships: number; unclaimed: number } {
   const reach = (s: SystemId) => Math.min(...colonySystems.map((c) => ai.hops(c)[s]!).filter((h) => h >= 0));
   const danger = dangerousSystems(ai);
   // Settling beside another empire means its guns and ours trading fire every turn.
-  const contested = new Set(knownEnemyColonies(ai).map((c) => systemOf(ai, c)));
+  const contested = new Set(knownForeignColonies(ai).map((c) => systemOf(ai, c)));
 
   const candidates: Candidate[] = [];
   for (const systemId of ai.explored) {
     if (danger.has(systemId) || contested.has(systemId) || !(reach(systemId) <= range)) continue;
     for (const planetId of ai.state.galaxy.systems[systemId]!.planetIds) {
       const planet = ai.state.galaxy.planets[planetId]!;
-      if (!canSettle(planet) || findColony(ai.state, planetId)) continue;
+      if (!canSettle(planet, ai.empire) || findColony(ai.state, planetId)) continue;
       candidates.push({ planetId, systemId, value: planetValue(ai.state.seed, planet) });
     }
   }

@@ -94,6 +94,8 @@ export const SurfaceTablesSchema = z.object({
   radiusBySize: z.record(z.enum(PLANET_SIZE_IDS), posInt()),
   /** Terrain mix by planet kind. Kinds missing here have no surface and can't be settled. */
   terrainByKind: z.partialRecord(z.enum(PLANET_KIND_IDS), weighted(z.enum(TERRAIN_IDS))),
+  /** Kinds with a surface that only a species with the right ability can settle. */
+  restrictedKinds: z.array(z.enum(PLANET_KIND_IDS)),
 });
 
 /** What a building adds to its colony's defence in battle and against invasion. */
@@ -225,6 +227,9 @@ export type CombatRules = z.infer<typeof CombatRulesSchema>;
 
 const positive = () => z.number().positive();
 
+export const TREATY_IDS = ["peace", "trade", "research", "alliance"] as const;
+export type TreatyId = (typeof TREATY_IDS)[number];
+
 export const AiPersonalitySchema = z.object({
   name: z.string().min(1),
   description: z.string(),
@@ -240,6 +245,8 @@ export const AiPersonalitySchema = z.object({
   aggression: z.number().min(1),
   /** Scouts it keeps while there's space left to explore. */
   scouts: nonNegInt(),
+  /** Added to its attitude towards others when it weighs treaties and war: high is trusting, low is hostile. */
+  trust: z.number(),
 });
 export type AiPersonality = z.infer<typeof AiPersonalitySchema>;
 
@@ -257,8 +264,88 @@ export const AiRulesSchema = z.object({
     /** Troops sent per defending troop, at least. */
     landerMargin: z.number().min(1),
   }),
+  /** Attitude (plus the personality's trust) needed for each diplomatic move. */
+  diplomacy: z.object({
+    propose: z.record(z.enum(TREATY_IDS), z.number()),
+    accept: z.record(z.enum(TREATY_IDS), z.number()),
+    /** Declares war on a neutral it feels this badly about, when strong enough. */
+    declareWar: z.number(),
+    /** Breaks a peace treaty only below this. */
+    breakPeace: z.number(),
+    /** Turns a peace holds before it will consider breaking it. */
+    truce: nonNegInt(),
+    /** Cancels trade, research and alliance below this. */
+    cancel: z.number(),
+    /** Lane jumps from its colonies to an empire's for a war to be worth fighting. */
+    warReach: posInt(),
+    /** Wants peace when its strength against the enemy's falls below this. */
+    sueForPeace: positive(),
+  }),
 });
 export type AiRules = z.infer<typeof AiRulesSchema>;
+
+/** The rule each species bends. Implemented in the sim; see `hasAbility`. */
+export const SPECIES_ABILITY_IDS = [
+  "buildRough",
+  "chartedCluster",
+  "settleGas",
+  "boarding",
+  "phaseDrives",
+  "envoys",
+  "livingShips",
+  "mindLink",
+] as const;
+export type SpeciesAbility = (typeof SPECIES_ABILITY_IDS)[number];
+export type SpeciesId = string;
+
+export const SpeciesSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  ability: z.enum(SPECIES_ABILITY_IDS),
+  /** The ability in a sentence, for the player. */
+  abilityText: z.string().min(1),
+  /** The AI personality an empire of this species plays with. */
+  personality: z.string(),
+});
+export type Species = z.infer<typeof SpeciesSchema>;
+
+
+export const DiplomacyRulesSchema = z.object({
+  /** Influence the proposer pays to offer each treaty. */
+  treatyCost: z.record(z.enum(TREATY_IDS), nonNegInt()),
+  /** Percent more industry at every colony per trade partner... */
+  tradeIndustry: nonNegInt(),
+  /** ...up to this percent in all. */
+  tradeCap: nonNegInt(),
+  /** Percent of a research partner's research income each side gains. */
+  researchShare: nonNegInt(),
+  attitude: z.object({
+    /** Attitude runs from -limit to +limit. */
+    limit: posInt(),
+    /** Each turn nothing else moves it, attitude eases this much back towards zero. */
+    drift: nonNegInt(),
+    /** Per turn while their colonies sit within borderRange jumps of yours. */
+    border: int(),
+    borderRange: posInt(),
+    /** Per turn for each treaty in force. */
+    treaty: int(),
+    /** Per turn at war. */
+    war: int(),
+    /** Once per turn they fight you. */
+    attacked: int(),
+    /** Per colony they take from you. */
+    captured: int(),
+    /** When they declare war while you have a treaty. */
+    betrayed: int(),
+    /** Everyone else who has met them, when they do. */
+    witnessBetrayal: int(),
+    /** Influence gifted per point of attitude gained. */
+    influencePerPoint: posInt(),
+    /** What everyone thinks of a species with the envoys ability, from first contact. */
+    envoys: int(),
+  }),
+});
+export type DiplomacyRules = z.infer<typeof DiplomacyRulesSchema>;
 
 export const ContentSchema = z.object({
   galaxy: GalaxyTablesSchema,
@@ -271,6 +358,8 @@ export const ContentSchema = z.object({
   ships: ShipRulesSchema,
   combat: CombatRulesSchema,
   ai: AiRulesSchema,
+  species: z.record(z.string(), SpeciesSchema),
+  diplomacy: DiplomacyRulesSchema,
 });
 export type Content = z.infer<typeof ContentSchema>;
 
@@ -320,6 +409,13 @@ export function validateReferences(c: Content): string[] {
   problems.push(...validateTechs(c));
   problems.push(...validateShips(c));
   if (Object.keys(c.ai.personalities).length === 0) problems.push("ai.personalities: there must be at least one");
+  if (Object.keys(c.species).length === 0) problems.push("species: there must be at least one");
+  for (const [id, s] of Object.entries(c.species)) {
+    if (!c.ai.personalities[s.personality]) problems.push(`species.${id}: unknown AI personality "${s.personality}"`);
+  }
+  for (const kind of c.surfaces.restrictedKinds) {
+    if (!c.surfaces.terrainByKind[kind]) problems.push(`surfaces.restrictedKinds: "${kind}" has no surface to settle`);
+  }
   for (const id of Object.keys(c.ai.techPriorities)) {
     if (!c.techs[id]) problems.push(`ai.techPriorities: unknown tech "${id}"`);
   }

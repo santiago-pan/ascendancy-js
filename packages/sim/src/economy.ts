@@ -1,7 +1,7 @@
 import { colonyYield } from "./colony/yield";
 import { type Resources, addInto, zeroResources } from "./resources";
 import { type EmpireId, type GameState, empireModifiers, findEmpire } from "./state";
-import { tech } from "./tech/research";
+import { techCost } from "./tech/cost";
 
 /** An empire's gross output per turn, summed over its colonies (food before upkeep). */
 export function empireIncome(state: GameState, empireId: EmpireId): Resources {
@@ -23,7 +23,7 @@ export function researchEtas(state: GameState, empireId: EmpireId): number[] {
   const income = empireIncome(state, empireId).research;
   let needed = -empire.stockpile.research;
   return empire.research.queue.map((id) => {
-    needed += tech(id).cost;
+    needed += techCost(state, empire, id);
     // Research is added during the turn before it's spent, so a tech the bank
     // already covers still completes at the end of the next turn.
     if (needed <= 0) return 1;

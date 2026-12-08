@@ -16,7 +16,7 @@ import {
 import { applyOrders, resolveTurn } from "../src/turn";
 
 function solo(): GameState {
-  return createGame({ seed: "research-tests", galaxySize: "small", empires: [{ id: "a", name: "A" }] });
+  return createGame({ seed: "research-tests", galaxySize: "small", empires: [{ id: "a", name: "A", species: "quorra" }] });
 }
 
 const order = (state: GameState, ...commands: Command[]) => applyOrders(state, [{ empireId: "a", commands }]);
@@ -223,7 +223,7 @@ describe("a scripted 80-turn game with research", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(80))).toMatchInlineSnapshot(`"0880f9f2"`);
+    expect(checksum(play(80))).toMatchInlineSnapshot(`"e85e0022"`);
   });
 });
 

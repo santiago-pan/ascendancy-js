@@ -1,0 +1,58 @@
+{
+  "lithari": {
+    "name": "Lithari",
+    "description": "Slow, patient beings of living mineral who carve their cities straight into the bedrock.",
+    "ability": "buildRough",
+    "abilityText": "Can build on rough ground from the start.",
+    "personality": "builder"
+  },
+  "ostrani": {
+    "name": "Ostrani",
+    "description": "Nomads who charted the cluster long ago from a drifting ark, and never forgot a star.",
+    "ability": "chartedCluster",
+    "abilityText": "Start with every system in the cluster explored.",
+    "personality": "settler"
+  },
+  "vaelune": {
+    "name": "Vaelune",
+    "description": "Floating colonies of gasbag organisms, at home in thick, crushing skies.",
+    "ability": "settleGas",
+    "abilityText": "Can settle gas giants, which no one else can.",
+    "personality": "settler"
+  },
+  "krosk": {
+    "name": "Krosk",
+    "description": "Armoured burrowers who see a fortified world as an invitation.",
+    "ability": "boarding",
+    "abilityText": "Troops land even while a colony's guns still fire; only enemy warships stop them.",
+    "personality": "warlord"
+  },
+  "sefirae": {
+    "name": "Sefirae",
+    "description": "Half-present wanderers whose ships slip a little sideways out of the world.",
+    "ability": "phaseDrives",
+    "abilityText": "Fleets are never blockaded: they pass through enemy systems without stopping.",
+    "personality": "warlord"
+  },
+  "tilu": {
+    "name": "Tilu",
+    "description": "Gregarious chorus-singers who greet every stranger as an old friend.",
+    "ability": "envoys",
+    "abilityText": "Make peace with every empire they meet, and start out well liked.",
+    "personality": "scholar"
+  },
+  "myrrhid": {
+    "name": "Myrrhid",
+    "description": "Shipwrights who grow their hulls instead of building them.",
+    "ability": "livingShips",
+    "abilityText": "Ships heal completely every turn, wherever they are.",
+    "personality": "builder"
+  },
+  "quorra": {
+    "name": "Quorra",
+    "description": "A distributed mind that learns by listening to everyone else's.",
+    "ability": "mindLink",
+    "abilityText": "Techs that an empire they've met already knows cost half as much.",
+    "personality": "scholar"
+  }
+}

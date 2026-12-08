@@ -3,6 +3,7 @@ import type { BattleReport, GameState, TurnEvent } from "@game/sim";
 import { empireName } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
 import { battleOutcome } from "./battle/BattleViewer";
+import { TREATY_NAME } from "./diplomacy/DiplomacyScreen";
 
 interface Props {
   game: GameState;
@@ -10,6 +11,7 @@ interface Props {
   events: TurnEvent[];
   onOpenColony(planetId: number): void;
   onOpenResearch(): void;
+  onOpenDiplomacy(): void;
   onSelectFleet(id: number): void;
   onSelectSystem(id: number): void;
   onViewBattle(report: BattleReport): void;
@@ -20,6 +22,7 @@ interface Line {
   text: string;
   planetId?: number;
   research?: boolean;
+  diplomacy?: boolean;
   fleetId?: number;
   systemId?: number;
   battle?: BattleReport;
@@ -83,6 +86,33 @@ function describe(game: GameState, e: TurnEvent): Line | null {
       return { text: `Landing on ${planet(e.planetId)} called off: ${e.reason}`, tone: "bad" };
     case "EmpireEliminated":
       return { text: `${empireName(game, e.empireId)} has been eliminated`, tone: e.empireId === PLAYER_ID ? "bad" : "good" };
+    case "Contact": {
+      const peace = e.stance === "peace" ? ": their envoys bring peace" : "";
+      return { text: `First contact with ${empireName(game, e.other)}${peace}`, diplomacy: true };
+    }
+    case "WarDeclared": {
+      const broke = e.broke ? `, breaking a ${e.broke} treaty` : "";
+      return e.by === PLAYER_ID
+        ? { text: `You declared war on ${empireName(game, e.against)}${broke}`, diplomacy: true, tone: "bad" }
+        : { text: `${empireName(game, e.by)} declared war on you${broke}`, diplomacy: true, tone: "bad" };
+    }
+    case "TreatySigned":
+      return { text: `${TREATY_NAME[e.treaty]} treaty signed with ${empireName(game, e.other)}`, diplomacy: true, tone: "good" };
+    case "TreatyCancelled":
+      return {
+        text:
+          e.by === PLAYER_ID
+            ? `You ended the ${TREATY_NAME[e.treaty].toLowerCase()} treaty with ${empireName(game, e.other)}`
+            : `${empireName(game, e.by)} ended the ${TREATY_NAME[e.treaty].toLowerCase()} treaty`,
+        diplomacy: true,
+        ...(e.by === PLAYER_ID ? {} : { tone: "bad" as const }),
+      };
+    case "ProposalReceived":
+      return { text: `${empireName(game, e.from)} offers ${TREATY_NAME[e.treaty].toLowerCase()} — answer this turn`, diplomacy: true };
+    case "ProposalExpired":
+      return { text: `${empireName(game, e.to)} let your ${TREATY_NAME[e.treaty].toLowerCase()} offer lapse` };
+    case "GiftReceived":
+      return { text: `${empireName(game, e.from)} sent a gift of ${e.amount} influence`, diplomacy: true, tone: "good" };
     case "CommandRejected":
       return { text: `Order rejected: ${e.reason}` };
     default:
@@ -92,7 +122,7 @@ function describe(game: GameState, e: TurnEvent): Line | null {
 
 /** The player's report for the turn that just ended. */
 export function EventLog(props: Props) {
-  const { game, turn, events, onOpenColony, onOpenResearch, onSelectFleet, onSelectSystem, onViewBattle, onClose } = props;
+  const { game, turn, events, onOpenColony, onOpenResearch, onOpenDiplomacy, onSelectFleet, onSelectSystem, onViewBattle, onClose } = props;
   const lines = events.map((e) => describe(game, e)).filter((x) => x !== null);
   return (
     <aside className="eventlog panel">
@@ -108,6 +138,10 @@ export function EventLog(props: Props) {
             <li key={i} className={l.tone ?? ""}>
               {l.battle ? (
                 <button className="link" onClick={() => onViewBattle(l.battle!)}>
+                  {l.text}
+                </button>
+              ) : l.diplomacy ? (
+                <button className="link" onClick={onOpenDiplomacy}>
                   {l.text}
                 </button>
               ) : l.research ? (

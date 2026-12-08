@@ -1,4 +1,6 @@
 import { CONTENT } from "@game/content";
+import { hasAbility } from "../diplomacy/relations";
+import type { Empire } from "../state";
 import type { Planet } from "../galaxy/types";
 import { Rng } from "../rng";
 import { hexesInRadius } from "./hex";
@@ -15,8 +17,14 @@ function weightedPick<T>(rng: Rng, table: readonly (readonly [T, number])[]): T 
   throw new Error("weightedPick: empty table");
 }
 
-export function canSettle(planet: Planet): boolean {
-  return CONTENT.surfaces.terrainByKind[planet.kind] !== undefined;
+/**
+ * Whether a planet has a surface to settle. Some kinds (gas giants) can only be
+ * settled by a species with the ability to; without an empire, they can't.
+ */
+export function canSettle(planet: Planet, empire?: Pick<Empire, "species">): boolean {
+  if (CONTENT.surfaces.terrainByKind[planet.kind] === undefined) return false;
+  if (!CONTENT.surfaces.restrictedKinds.includes(planet.kind)) return true;
+  return empire !== undefined && hasAbility(empire, "settleGas");
 }
 
 export function surfaceRadius(planet: Planet): number {

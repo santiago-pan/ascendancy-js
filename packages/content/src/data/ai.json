@@ -8,7 +8,8 @@
       "expansion": 1.2,
       "military": 0.8,
       "aggression": 2,
-      "scouts": 1
+      "scouts": 1,
+      "trust": 0
     },
     "scholar": {
       "name": "Scholar",
@@ -18,7 +19,8 @@
       "expansion": 1,
       "military": 0.6,
       "aggression": 2.5,
-      "scouts": 1
+      "scouts": 1,
+      "trust": 15
     },
     "warlord": {
       "name": "Warlord",
@@ -28,7 +30,8 @@
       "expansion": 1,
       "military": 1.5,
       "aggression": 1.3,
-      "scouts": 2
+      "scouts": 2,
+      "trust": -25
     },
     "settler": {
       "name": "Settler",
@@ -38,7 +41,8 @@
       "expansion": 1.8,
       "military": 0.7,
       "aggression": 1.8,
-      "scouts": 2
+      "scouts": 2,
+      "trust": 5
     }
   },
   "techPriorities": {
@@ -55,5 +59,15 @@
     "settleRange": 8,
     "shipyardColonies": 4,
     "landerMargin": 1.4
+  },
+  "diplomacy": {
+    "propose": { "peace": 5, "trade": 0, "research": 10, "alliance": 40 },
+    "accept": { "peace": -10, "trade": -5, "research": 5, "alliance": 30 },
+    "declareWar": -5,
+    "breakPeace": -45,
+    "truce": 25,
+    "cancel": -30,
+    "warReach": 4,
+    "sueForPeace": 0.6
   }
 }

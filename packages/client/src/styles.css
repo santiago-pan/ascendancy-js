@@ -1290,3 +1290,195 @@ button.end-turn {
   margin: 0;
   padding: 5px 16px;
 }
+
+/* ---------- diplomacy ---------- */
+
+.legend h3 button.link {
+  display: inline;
+  width: auto;
+  padding: 0 4px;
+  font-weight: 400;
+  color: var(--accent-strong);
+}
+
+.legend-sub {
+  padding-left: 22px;
+  margin-top: -2px;
+}
+
+.stance.war,
+.stance-badge.war {
+  color: #ff8a7a;
+}
+
+.stance.peace,
+.stance-badge.peace {
+  color: #a9c8ff;
+}
+
+.stance.alliance,
+.stance-badge.alliance {
+  color: #80ed99;
+}
+
+.badge {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: #0b0f18;
+  background: #f2c94c;
+}
+
+.diplo-offers {
+  flex: 0 0 260px;
+  padding: 4px 14px 12px;
+  overflow-y: auto;
+}
+
+.diplo-offers ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.diplo-offers li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.diplo-offers li button {
+  margin-top: 6px;
+}
+
+.diplo-empires {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: 12px;
+  align-content: start;
+}
+
+.diplo-card {
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diplo-card.war {
+  border-color: rgba(255, 138, 122, 0.5);
+}
+
+.diplo-card.alliance {
+  border-color: rgba(128, 237, 153, 0.45);
+}
+
+.diplo-card.unmet {
+  opacity: 0.6;
+}
+
+.diplo-name {
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+}
+
+.diplo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stance-badge {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.treaty-chip {
+  font-size: 11.5px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  color: var(--muted);
+}
+
+.treaty-chip.on {
+  color: #0b0f18;
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.attitude {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.attitude-bar {
+  position: relative;
+  width: 90px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.attitude-bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.attitude-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.attitude-fill.pos {
+  background: #80ed99;
+}
+
+.attitude-fill.neg {
+  background: #ff8a7a;
+}
+
+.diplo-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.diplo-actions button.danger {
+  margin-top: 0;
+  margin-left: auto;
+}
+
+.diplo-actions .offered {
+  padding: 4px 6px;
+}
+
+@media (max-width: 900px) {
+  .diplo-offers {
+    flex-basis: 200px;
+  }
+}

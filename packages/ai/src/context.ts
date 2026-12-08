@@ -8,10 +8,12 @@ import {
   type GameState,
   type SystemId,
   applyCommand,
+  atWar,
   cloneData,
   empireIncome,
   findEmpire,
   hashString,
+  stanceBetween,
   hopDistances,
   laneAdjacency,
   validateCommand,
@@ -49,17 +51,20 @@ export interface Ai {
   hops(from: SystemId): number[];
 }
 
-/** Which personality an empire plays, fixed for the whole game by the seed and its id. */
-export function personalityFor(seed: string, empireId: EmpireId): string {
+/** Which personality an empire plays: its species' temperament (or, failing that, one picked by seed and id). */
+export function personalityFor(state: Pick<GameState, "seed" | "empires">, empireId: EmpireId): string {
+  const species = state.empires.find((e) => e.id === empireId)?.species;
+  const fromSpecies = species ? CONTENT.species[species]?.personality : undefined;
+  if (fromSpecies) return fromSpecies;
   const ids = Object.keys(CONTENT.ai.personalities).sort();
-  return ids[hashString(`${seed}/ai/${empireId}`) % ids.length]!;
+  return ids[hashString(`${state.seed}/ai/${empireId}`) % ids.length]!;
 }
 
 export function createAi(state: GameState, empireId: EmpireId, personalityId?: string): Ai | null {
   const draft = cloneData(state);
   const empire = findEmpire(draft, empireId);
   if (!empire || empire.eliminated) return null;
-  const id = personalityId ?? personalityFor(state.seed, empireId);
+  const id = personalityId ?? personalityFor(state, empireId);
   const personality = CONTENT.ai.personalities[id];
   if (!personality) throw new Error(`unknown AI personality "${id}"`);
 
@@ -108,19 +113,34 @@ const active = (ai: Ai, empireId: EmpireId) => {
   return !!e && !e.eliminated;
 };
 
+/** Whether this empire is at war with another. */
+export const enemy = (ai: Ai, empireId: EmpireId): boolean => atWar(ai.state, ai.empire.id, empireId);
+
+/** At war, or met and with no peace: someone who might attack. */
+export function rival(ai: Ai, empireId: EmpireId): boolean {
+  const stance = stanceBetween(ai.state, ai.empire.id, empireId);
+  return stance === "war" || stance === "neutral";
+}
+
 /** Other empires' colonies in systems this empire has explored. */
-export function knownEnemyColonies(ai: Ai): Colony[] {
+export function knownForeignColonies(ai: Ai): Colony[] {
   return ai.state.colonies.filter(
     (c) => c.empireId !== ai.empire.id && active(ai, c.empireId) && ai.explored.has(systemOf(ai, c)),
   );
 }
 
+/** Colonies of empires at war with this one, in systems it has explored. */
+export const knownEnemyColonies = (ai: Ai): Colony[] => knownForeignColonies(ai).filter((c) => enemy(ai, c.empireId));
+
 /** Other empires' fleets in systems this empire can see. */
-export function visibleEnemyFleets(ai: Ai): Fleet[] {
+export function visibleForeignFleets(ai: Ai): Fleet[] {
   return ai.state.fleets.filter(
     (f) => f.empireId !== ai.empire.id && f.progress === 0 && active(ai, f.empireId) && ai.visible.has(f.systemId),
   );
 }
+
+/** Fleets of empires at war with this one, in systems it can see. */
+export const visibleEnemyFleets = (ai: Ai): Fleet[] => visibleForeignFleets(ai).filter((f) => enemy(ai, f.empireId));
 
 /** Where a fleet is heading: the end of its route, or where it sits. */
 export const destination = (f: Fleet): SystemId => f.route[f.route.length - 1] ?? f.systemId;

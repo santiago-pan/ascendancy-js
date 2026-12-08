@@ -18,15 +18,18 @@ function unit(key: string, empireId: string, weapons: number[], hp: number, shie
   return { key, empireId, kind: "ship", name: key, weapons, shield, maxHp: hp, hp };
 }
 
+/** Two empires at war. Their species have no say in combat, so the rules under test are the plain ones. */
 function game(seed = "combat-tests"): GameState {
-  return createGame({
+  const s = createGame({
     seed,
     galaxySize: "small",
     empires: [
-      { id: "a", name: "A" },
-      { id: "b", name: "B" },
+      { id: "a", name: "A", species: "lithari" },
+      { id: "b", name: "B", species: "quorra" },
     ],
   });
+  s.relations.push({ a: "a", b: "b", met: 1, since: 1, stance: "war", trade: false, research: false, attitude: [0, 0] });
+  return s;
 }
 
 const empire = (s: GameState, id: string): Empire => s.empires.find((e) => e.id === id)!;
@@ -273,7 +276,7 @@ describe("a scripted war", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"14e739df"`);
+    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"bcccf607"`);
   });
 });
 

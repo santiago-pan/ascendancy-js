@@ -1,4 +1,6 @@
-import { CONTENT } from "@game/content";
+import { CONTENT, type SpeciesId } from "@game/content";
+import { hasAbility } from "./diplomacy/relations";
+import type { Proposal, Relation } from "./diplomacy/types";
 import { foundColony } from "./colony/found";
 import type { Colony } from "./colony/types";
 import { generateGalaxy, placeHomes } from "./galaxy/generate";
@@ -23,7 +25,7 @@ export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
  * history.
  */
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 
 export type EmpireId = string;
 
@@ -39,6 +41,7 @@ export interface EmpireStock {
 export interface Empire {
   id: EmpireId;
   name: string;
+  species: SpeciesId;
   /** Research points not yet spent; the research queue draws on this. */
   stockpile: EmpireStock;
   research: ResearchState;
@@ -67,11 +70,17 @@ export interface GameState {
   fleets: Fleet[];
   /** The next id for a design, fleet or ship. Ids are unique across the game. */
   nextId: number;
+  /** Empires that have met, sorted by (a, b). */
+  relations: Relation[];
+  /** Treaties offered and not yet answered. */
+  proposals: Proposal[];
 }
 
 export interface EmpireSetup {
   id: EmpireId;
   name: string;
+  /** Chosen species; empires without one are given one, different from the others' while any are left. */
+  species?: SpeciesId;
 }
 
 export interface GameSetup {
@@ -99,10 +108,12 @@ export function createGame(setup: GameSetup): GameState {
   const galaxy = generateGalaxy(rng.fork("galaxy"), setup.galaxySize);
   const sorted = [...setup.empires].sort((a, b) => compareIds(a.id, b.id));
   const homes = placeHomes(galaxy, rng.fork("homes"), sorted.length);
+  const species = assignSpecies(sorted, rng.fork("species"));
 
   const empires: Empire[] = sorted.map((e, i) => ({
     id: e.id,
     name: e.name,
+    species: species[i]!,
     stockpile: { research: 0, influence: 0 },
     research: { known: [], queue: [] },
     designs: [],
@@ -127,6 +138,8 @@ export function createGame(setup: GameSetup): GameState {
     colonies,
     fleets: [],
     nextId: 1,
+    relations: [],
+    proposals: [],
   };
 
   // Starting designs and ships, and the home system explored.
@@ -136,9 +149,24 @@ export function createGame(setup: GameSetup): GameState {
       empire.designs.push({ id: state.nextId++, name: d.name, hull: d.hull, parts: [...d.parts] });
     }
     for (const index of startingShips) spawnFleet(state, empire, empire.homeSystemId, [empire.designs[index]!.id]);
-    explore(empire, [empire.homeSystemId]);
+    explore(empire, hasAbility(empire, "chartedCluster") ? galaxy.systems.map((s) => s.id) : [empire.homeSystemId]);
   }
   return state;
+}
+
+/** Species for each empire: its choice, or else one nobody has yet (any, once all are taken). */
+function assignSpecies(empires: readonly EmpireSetup[], rng: Rng): SpeciesId[] {
+  const all = Object.keys(CONTENT.species).sort();
+  for (const e of empires) {
+    if (e.species !== undefined && !CONTENT.species[e.species]) throw new Error(`createGame: unknown species "${e.species}"`);
+  }
+  const taken = new Set(empires.flatMap((e) => (e.species ? [e.species] : [])));
+  let pool = rng.shuffle(all.filter((s) => !taken.has(s)));
+  return empires.map((e) => {
+    if (e.species) return e.species;
+    if (pool.length === 0) pool = rng.shuffle(all);
+    return pool.shift()!;
+  });
 }
 
 /** Locale-independent string comparison, for deterministic sorting. */
@@ -150,9 +178,9 @@ export function findEmpire(state: GameState, id: EmpireId): Empire | undefined {
   return state.empires.find((e) => e.id === id);
 }
 
-/** The rule changes an empire's researched techs give it. */
+/** The rule changes an empire's researched techs and its species give it. */
 export function empireModifiers(empire: Empire): EmpireModifiers {
-  return modifiersFor(empire.research.known);
+  return modifiersFor(empire.research.known, hasAbility(empire, "buildRough"));
 }
 
 export function findColony(state: GameState, planetId: PlanetId): Colony | undefined {

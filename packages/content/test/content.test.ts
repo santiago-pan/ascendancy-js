@@ -151,3 +151,30 @@ describe("ai", () => {
     expect(() => loadContent(c)).toThrow(/Invalid content/);
   });
 });
+
+describe("species", () => {
+  it("has 7 to 10 species, each bending a different rule", () => {
+    const all = Object.values(CONTENT.species);
+    expect(all.length).toBeGreaterThanOrEqual(7);
+    expect(all.length).toBeLessThanOrEqual(10);
+    expect(new Set(all.map((s) => s.ability)).size).toBe(all.length);
+  });
+
+  it("rejects an unknown personality or ability", () => {
+    const c = clone();
+    c.species.lithari.personality = "hermit";
+    expect(() => loadContent(c)).toThrow(/unknown AI personality "hermit"/);
+    const d = clone();
+    d.species.lithari.ability = "teleport";
+    expect(() => loadContent(d)).toThrow(/Invalid content/);
+  });
+
+  it("only restricts kinds that have a surface", () => {
+    const c = clone();
+    c.surfaces.restrictedKinds = ["gas", "lava"];
+    expect(() => loadContent(c)).toThrow(/Invalid content/);
+    const d = clone();
+    delete d.surfaces.terrainByKind.gas;
+    expect(() => loadContent(d)).toThrow(/"gas" has no surface/);
+  });
+});

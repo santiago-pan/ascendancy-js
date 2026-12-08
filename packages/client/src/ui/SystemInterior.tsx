@@ -114,7 +114,7 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
                 </button>
               );
             }
-            if (colony || canSettle(planet)) {
+            if (colony || canSettle(planet, player(game))) {
               const settling = settlers.find((f) => f.colonize === planet.id);
               return (
                 <>
@@ -146,7 +146,7 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
                 </>
               );
             }
-            return <p className="muted small">Gas giants have no surface to settle.</p>;
+            return <p className="muted small">Only a species at home in crushing skies could settle a gas giant.</p>;
           })()}
         </section>
       )}

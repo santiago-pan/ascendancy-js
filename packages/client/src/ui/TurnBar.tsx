@@ -10,9 +10,11 @@ interface Props {
   onEndTurn(): void;
   onOpenResearch(): void;
   onOpenDesigner(): void;
+  onOpenDiplomacy(): void;
 }
 
-export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch, onOpenDesigner }: Props) {
+export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch, onOpenDesigner, onOpenDiplomacy }: Props) {
+  const offers = game.proposals.filter((p) => p.to === PLAYER_ID && p.turn < game.turn).length;
   const me = game.empires.find((e) => e.id === PLAYER_ID)!;
   const head = me.research.queue[0];
   const eta = head ? researchEtas(game, PLAYER_ID)[0]! : null;
@@ -35,9 +37,10 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch,
       <button onClick={onOpenDesigner} title="Design ships (D)">
         Ships
       </button>
-      <div className="stock" title="Influence stockpile (spent on diplomacy in M8)">
-        <span style={{ color: RESOURCE_STYLE.influence.color }}>Influence</span> {me.stockpile.influence}
-      </div>
+      <button onClick={onOpenDiplomacy} title="Diplomacy (E): influence is spent on treaties and gifts">
+        Diplomacy <span style={{ color: RESOURCE_STYLE.influence.color }}>{me.stockpile.influence}</span>
+        {offers > 0 && <span className="badge">{offers}</span>}
+      </button>
       <button onClick={onUndo} disabled={pendingCount === 0} title="Undo your last order this turn">
         Undo{pendingCount > 0 ? ` (${pendingCount})` : ""}
       </button>

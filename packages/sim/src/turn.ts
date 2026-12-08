@@ -1,4 +1,7 @@
-import type { BuildingId, TechId } from "@game/content";
+import type { BuildingId, TechId, TreatyId } from "@game/content";
+import { diplomacyPhase } from "./diplomacy/phase";
+import { findRelation } from "./diplomacy/relations";
+import type { Stance } from "./diplomacy/types";
 import { growthPhase, productionPhase } from "./colony/phases";
 import type { ColonyYield } from "./colony/yield";
 import { type Command, type CommandBatch, applyCommand, validateCommand } from "./commands";
@@ -12,7 +15,16 @@ import { Rng } from "./rng";
 import { type EmpireId, type GameState, compareIds } from "./state";
 import { researchPhase } from "./tech/phase";
 
-export { colonizationPhase, combatPhase, growthPhase, invasionPhase, movementPhase, productionPhase, researchPhase };
+export {
+  colonizationPhase,
+  combatPhase,
+  diplomacyPhase,
+  growthPhase,
+  invasionPhase,
+  movementPhase,
+  productionPhase,
+  researchPhase,
+};
 
 /** Things that happened during a turn, for the UI and the log. Plain data. */
 export type TurnEvent =
@@ -45,7 +57,19 @@ export type TurnEvent =
       garrison: number;
       success: boolean;
     }
-  | { type: "EmpireEliminated"; empireId: EmpireId };
+  | { type: "EmpireEliminated"; empireId: EmpireId }
+  /** Sent to both empires. */
+  | { type: "Contact"; empireId: EmpireId; other: EmpireId; stance: Stance }
+  /** Sent to both sides. `treaty` is set when the declaration broke one. */
+  | { type: "WarDeclared"; empireId: EmpireId; by: EmpireId; against: EmpireId; broke: TreatyId | null }
+  /** Sent to both sides. */
+  | { type: "TreatySigned"; empireId: EmpireId; other: EmpireId; treaty: TreatyId }
+  /** Sent to both sides. */
+  | { type: "TreatyCancelled"; empireId: EmpireId; by: EmpireId; other: EmpireId; treaty: TreatyId }
+  | { type: "ProposalReceived"; empireId: EmpireId; from: EmpireId; treaty: TreatyId }
+  /** To the proposer, when the offer lapsed unanswered. */
+  | { type: "ProposalExpired"; empireId: EmpireId; to: EmpireId; treaty: TreatyId }
+  | { type: "GiftReceived"; empireId: EmpireId; from: EmpireId; amount: number };
 
 export interface TurnContext {
   /** The single RNG stream for this turn. Phases must draw only from this. */
@@ -75,7 +99,9 @@ export const ordersPhase = (batches: readonly CommandBatch[]): Phase => (draft, 
         ctx.events.push({ type: "CommandRejected", empireId, command, reason: result.reason });
         continue;
       }
+      const before = diplomacyBefore(draft, empireId, command);
       applyCommand(draft, empireId, command);
+      diplomacyEvents(ctx.events, empireId, command, before);
       if (command.type === "RenameEmpire") {
         ctx.events.push({ type: "EmpireRenamed", empireId, name: command.name.trim() });
       } else if (command.type === "Resign") {
@@ -87,7 +113,6 @@ export const ordersPhase = (batches: readonly CommandBatch[]): Phase => (draft, 
 
 // Phases that arrive in later milestones. They're listed here so the order is
 // fixed from the start; each is a no-op until its milestone fills it in.
-export const diplomacyPhase: Phase = () => {}; // M8
 export const eventsPhase: Phase = () => {}; // M9
 
 /** The fixed order of a turn, after orders are applied. */
@@ -102,6 +127,44 @@ export const TURN_PHASES: readonly Phase[] = [
   diplomacyPhase,
   eventsPhase,
 ];
+
+/** What a declaration of war is about to break, read before it's applied. */
+function diplomacyBefore(draft: GameState, empireId: EmpireId, command: Command): TreatyId | null {
+  if (command.type !== "DeclareWar") return null;
+  const r = findRelation(draft, empireId, command.on);
+  return r?.stance === "alliance" ? "alliance" : r?.stance === "peace" ? "peace" : null;
+}
+
+function diplomacyEvents(events: TurnEvent[], empireId: EmpireId, command: Command, broke: TreatyId | null): void {
+  const both = (other: EmpireId, make: (to: EmpireId) => TurnEvent) => events.push(make(empireId), make(other));
+  switch (command.type) {
+    case "DeclareWar":
+      both(command.on, (to) => ({ type: "WarDeclared", empireId: to, by: empireId, against: command.on, broke }));
+      break;
+    case "AcceptProposal":
+      both(command.from, (to) => ({
+        type: "TreatySigned",
+        empireId: to,
+        other: to === empireId ? command.from : empireId,
+        treaty: command.treaty,
+      }));
+      break;
+    case "CancelTreaty":
+      both(command.with, (to) => ({
+        type: "TreatyCancelled",
+        empireId: to,
+        by: empireId,
+        other: to === empireId ? command.with : empireId,
+        treaty: command.treaty,
+      }));
+      break;
+    case "GiftInfluence":
+      events.push({ type: "GiftReceived", empireId: command.to, from: empireId, amount: command.amount });
+      break;
+    default:
+      break;
+  }
+}
 
 function checkBatches(batches: readonly CommandBatch[]): void {
   const seen = new Set<EmpireId>();

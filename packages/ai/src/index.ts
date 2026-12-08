@@ -2,6 +2,7 @@ import { CONTENT } from "@game/content";
 import type { Command, EmpireId, GameState } from "@game/sim";
 import { createAi } from "./context";
 import { planDesigns } from "./designs";
+import { planDiplomacy } from "./diplomacy";
 import { planScouts, planSettlers } from "./fleets";
 import { planMilitary } from "./military";
 import { type ShipDemand, planProduction } from "./production";
@@ -14,7 +15,7 @@ export type { ShipDemand } from "./production";
 /**
  * One AI empire's orders for the turn. Pure and deterministic: the same state
  * and empire always give the same commands, and every command is valid when
- * applied in order. `personality` overrides the one the seed assigns.
+ * applied in order. `personality` overrides the one its species gives it.
  */
 export function planTurn(state: GameState, empireId: EmpireId, personality?: string): Command[] {
   return explainTurn(state, empireId, personality).commands;
@@ -30,6 +31,7 @@ export function explainTurn(
   if (!ai) return { commands: [], notes: {} };
   const p = ai.personality;
 
+  planDiplomacy(ai);
   planResearch(ai);
   planDesigns(ai);
 

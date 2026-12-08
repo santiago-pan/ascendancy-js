@@ -1,3 +1,4 @@
+import { CONTENT } from "@game/content";
 import { GALAXY_SIZES, type GalaxySize } from "@game/sim";
 import { useEffect, useState } from "react";
 import { type GameConfig, clampEmpires, randomSeed } from "../game/setup";
@@ -59,6 +60,21 @@ export function TopBar({ config, onConfig, autoRotate, onAutoRotate }: Props) {
             {Array.from({ length: maxEmpires - 1 }, (_, i) => i + 2).map((n) => (
               <option key={n} value={n}>
                 {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Species
+          <select
+            value={config.species ?? ""}
+            title={config.species ? CONTENT.species[config.species]!.abilityText : "Picked by the seed"}
+            onChange={(e) => onConfig({ ...config, species: e.target.value || null })}
+          >
+            <option value="">Random</option>
+            {Object.entries(CONTENT.species).map(([id, sp]) => (
+              <option key={id} value={id}>
+                {sp.name}
               </option>
             ))}
           </select>

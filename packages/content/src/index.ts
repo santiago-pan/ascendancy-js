@@ -1,10 +1,12 @@
 import ai from "./data/ai.json";
 import buildings from "./data/buildings.json";
 import colony from "./data/colony.json";
+import diplomacy from "./data/diplomacy.json";
 import combat from "./data/combat.json";
 import galaxy from "./data/galaxy.json";
 import parts from "./data/parts.json";
 import ships from "./data/ships.json";
+import species from "./data/species.json";
 import surfaces from "./data/surfaces.json";
 import techs from "./data/techs.json";
 import terrain from "./data/terrain.json";
@@ -22,4 +24,4 @@ export function loadContent(raw: unknown): Content {
 }
 
 /** The game's content, validated once at load. Treat as read-only. */
-export const CONTENT: Content = loadContent({ ai, galaxy, terrain, surfaces, buildings, colony, techs, parts, ships, combat });
+export const CONTENT: Content = loadContent({ ai, diplomacy, species, galaxy, terrain, surfaces, buildings, colony, techs, parts, ships, combat });

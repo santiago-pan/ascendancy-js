@@ -12,7 +12,19 @@ import {
   isStationary,
   planRoute,
 } from "@game/sim";
-import { type Ai, destination, issue, knownEnemyColonies, myColonies, myFleets, systemOf, visibleEnemyFleets } from "./context";
+import {
+  type Ai,
+  destination,
+  issue,
+  knownEnemyColonies,
+  knownForeignColonies,
+  myColonies,
+  myFleets,
+  rival,
+  systemOf,
+  visibleEnemyFleets,
+  visibleForeignFleets,
+} from "./context";
 import { bestDesign, roleOf } from "./designs";
 import { dangerousSystems, fleetKind, moveSafely } from "./fleets";
 import { pathAvoiding, planetValue } from "./map";
@@ -27,7 +39,7 @@ export interface Force {
   troops: number;
 }
 
-const emptyForce = (): Force => ({ guns: [], hp: 0, shield: 0, troops: 0 });
+export const emptyForce = (): Force => ({ guns: [], hp: 0, shield: 0, troops: 0 });
 
 function addStats(f: Force, s: { weapons: number[]; hp: number; shield: number; troops: number }, hp = s.hp): void {
   f.shield = f.hp + hp > 0 ? (f.shield * f.hp + s.shield * hp) / (f.hp + hp) : 0;
@@ -87,13 +99,14 @@ function enemyForceAt(ai: Ai, systemId: SystemId): Force {
 }
 
 /**
- * How exposed a colony's system is: 2 with enemies next door, 1 with enemies
- * within three jumps, plus one for the homeworld when there's any threat.
+ * How exposed a colony's system is: 2 with rivals (enemies, or neighbours
+ * without a peace) next door, 1 with rivals within three jumps, plus one for
+ * the homeworld when there's any threat.
  */
 export function threatLevel(ai: Ai, colony: Colony): number {
   const enemy = new Set<SystemId>([
-    ...knownEnemyColonies(ai).map((c) => systemOf(ai, c)),
-    ...visibleEnemyFleets(ai).map((f) => f.systemId),
+    ...knownForeignColonies(ai).filter((c) => rival(ai, c.empireId)).map((c) => systemOf(ai, c)),
+    ...visibleForeignFleets(ai).filter((f) => rival(ai, f.empireId)).map((f) => f.systemId),
   ]);
   if (enemy.size === 0) return 0;
   const hops = ai.hops(systemOf(ai, colony));
