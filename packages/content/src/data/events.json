@@ -1,0 +1,89 @@
+{
+  "chance": 4,
+  "minTurn": 8,
+  "events": {
+    "solar_storm": {
+      "name": "Solar storm",
+      "text": "A solar storm swept {planet}, wrecking the scaffolding: construction there starts over.",
+      "weight": 3,
+      "effect": {
+        "kind": "progress",
+        "amount": -1000
+      }
+    },
+    "volunteers": {
+      "name": "Volunteer brigades",
+      "text": "Volunteers flocked to the works on {planet}: +{amount} industry towards its construction.",
+      "weight": 3,
+      "effect": {
+        "kind": "progress",
+        "amount": 40
+      }
+    },
+    "blight": {
+      "name": "Blight",
+      "text": "A blight on {planet} cost lives: its population fell by {amount}.",
+      "weight": 2,
+      "effect": {
+        "kind": "population",
+        "amount": -1
+      }
+    },
+    "data_cache": {
+      "name": "Derelict data cache",
+      "text": "Surveyors found a precursor data cache: +{amount} research.",
+      "weight": 3,
+      "effect": {
+        "kind": "stockpile",
+        "resource": "research",
+        "amount": 60
+      }
+    },
+    "renaissance": {
+      "name": "Cultural renaissance",
+      "text": "A wave of art and debate swept your worlds: +{amount} influence.",
+      "weight": 2,
+      "effect": {
+        "kind": "stockpile",
+        "resource": "influence",
+        "amount": 25
+      }
+    },
+    "old_charts": {
+      "name": "Old star charts",
+      "text": "Archivists decoded old star charts: {amount} more systems explored.",
+      "weight": 2,
+      "effect": {
+        "kind": "explore",
+        "amount": 3
+      }
+    },
+    "ion_storm": {
+      "name": "Ion storm",
+      "text": "{fleet} flew through an ion storm near {system}: every ship took {amount} damage.",
+      "weight": 2,
+      "effect": {
+        "kind": "fleetDamage",
+        "amount": 4
+      }
+    },
+    "goodwill": {
+      "name": "Goodwill tour",
+      "text": "Your envoys' tour went down well: everyone you know thinks {amount} better of you.",
+      "weight": 2,
+      "effect": {
+        "kind": "attitude",
+        "amount": 10
+      }
+    },
+    "scandal": {
+      "name": "Diplomatic scandal",
+      "text": "An envoy's indiscretion made the rounds: everyone you know thinks {amount} less of you.",
+      "weight": 1,
+      "effect": {
+        "kind": "attitude",
+        "amount": -10
+      }
+    }
+  }
+}

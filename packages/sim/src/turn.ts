@@ -14,16 +14,20 @@ import { cloneData } from "./hash";
 import { Rng } from "./rng";
 import { type EmpireId, type GameState, compareIds } from "./state";
 import { researchPhase } from "./tech/phase";
+import { eventsPhase } from "./events/random";
+import { type VictoryKind, victoryPhase, isVictoryBuilding } from "./victory";
 
 export {
   colonizationPhase,
   combatPhase,
   diplomacyPhase,
+  eventsPhase,
   growthPhase,
   invasionPhase,
   movementPhase,
   productionPhase,
   researchPhase,
+  victoryPhase,
 };
 
 /** Things that happened during a turn, for the UI and the log. Plain data. */
@@ -69,7 +73,21 @@ export type TurnEvent =
   | { type: "ProposalReceived"; empireId: EmpireId; from: EmpireId; treaty: TreatyId }
   /** To the proposer, when the offer lapsed unanswered. */
   | { type: "ProposalExpired"; empireId: EmpireId; to: EmpireId; treaty: TreatyId }
-  | { type: "GiftReceived"; empireId: EmpireId; from: EmpireId; amount: number };
+  | { type: "GiftReceived"; empireId: EmpireId; from: EmpireId; amount: number }
+  /** A random event from content; `amount` is what it came to. */
+  | {
+      type: "RandomEvent";
+      empireId: EmpireId;
+      event: string;
+      planetId: PlanetId | null;
+      systemId: SystemId | null;
+      fleetId: FleetId | null;
+      amount: number;
+    }
+  /** To every empire, when someone starts raising a keystone gate. */
+  | { type: "KeystoneBegun"; empireId: EmpireId; by: EmpireId; planetId: PlanetId }
+  /** To every empire. */
+  | { type: "GameWon"; empireId: EmpireId; winner: EmpireId; kind: VictoryKind };
 
 export interface TurnContext {
   /** The single RNG stream for this turn. Phases must draw only from this. */
@@ -101,7 +119,7 @@ export const ordersPhase = (batches: readonly CommandBatch[]): Phase => (draft, 
       }
       const before = diplomacyBefore(draft, empireId, command);
       applyCommand(draft, empireId, command);
-      diplomacyEvents(ctx.events, empireId, command, before);
+      diplomacyEvents(draft, ctx.events, empireId, command, before);
       if (command.type === "RenameEmpire") {
         ctx.events.push({ type: "EmpireRenamed", empireId, name: command.name.trim() });
       } else if (command.type === "Resign") {
@@ -110,10 +128,6 @@ export const ordersPhase = (batches: readonly CommandBatch[]): Phase => (draft, 
     }
   }
 };
-
-// Phases that arrive in later milestones. They're listed here so the order is
-// fixed from the start; each is a no-op until its milestone fills it in.
-export const eventsPhase: Phase = () => {}; // M9
 
 /** The fixed order of a turn, after orders are applied. */
 export const TURN_PHASES: readonly Phase[] = [
@@ -126,6 +140,7 @@ export const TURN_PHASES: readonly Phase[] = [
   invasionPhase,
   diplomacyPhase,
   eventsPhase,
+  victoryPhase,
 ];
 
 /** What a declaration of war is about to break, read before it's applied. */
@@ -135,7 +150,13 @@ function diplomacyBefore(draft: GameState, empireId: EmpireId, command: Command)
   return r?.stance === "alliance" ? "alliance" : r?.stance === "peace" ? "peace" : null;
 }
 
-function diplomacyEvents(events: TurnEvent[], empireId: EmpireId, command: Command, broke: TreatyId | null): void {
+function diplomacyEvents(
+  draft: GameState,
+  events: TurnEvent[],
+  empireId: EmpireId,
+  command: Command,
+  broke: TreatyId | null,
+): void {
   const both = (other: EmpireId, make: (to: EmpireId) => TurnEvent) => events.push(make(empireId), make(other));
   switch (command.type) {
     case "DeclareWar":
@@ -160,6 +181,13 @@ function diplomacyEvents(events: TurnEvent[], empireId: EmpireId, command: Comma
       break;
     case "GiftInfluence":
       events.push({ type: "GiftReceived", empireId: command.to, from: empireId, amount: command.amount });
+      break;
+    case "QueueBuilding":
+      if (isVictoryBuilding(command.building)) {
+        for (const e of draft.empires) {
+          if (!e.eliminated) events.push({ type: "KeystoneBegun", empireId: e.id, by: empireId, planetId: command.planetId });
+        }
+      }
       break;
     default:
       break;
@@ -201,6 +229,7 @@ export function resolveTurn(
   phases: readonly Phase[] = TURN_PHASES,
 ): TurnResult {
   checkBatches(batches);
+  if (state.victory) throw new Error("the game is over");
   const draft = cloneData(state);
   const ctx = newContext(draft);
 

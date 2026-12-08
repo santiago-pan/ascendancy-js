@@ -13,6 +13,8 @@ import {
   neighbourIndexes,
   placementGain,
   type SystemId,
+  VICTORY_BUILDINGS,
+  isVictoryBuilding,
 } from "@game/sim";
 import { type Ai, issue, myColonies, myFleets, systemOf } from "./context";
 import { type Role, bestDesign, roleOf } from "./designs";
@@ -143,6 +145,7 @@ export function planProduction(ai: Ai, demands: ShipDemand[]): void {
   const colonies = myColonies(ai);
   const mods = empireModifiers(ai.empire);
   const industry = new Map(colonies.map((c) => [c.planetId, colonyYield(c, mods).total.industry]));
+  const gateSite = planGate(ai, colonies, industry);
 
   // Ships the empire has and has queued, by role.
   const have = new Map<Role, number>();
@@ -160,7 +163,7 @@ export function planProduction(ai: Ai, demands: ShipDemand[]): void {
   wanted.sort((a, b) => Number(b.urgent) - Number(a.urgent));
 
   const yards = colonies
-    .filter(hasShipyard)
+    .filter((c) => hasShipyard(c) && c !== gateSite)
     .sort((a, b) => industry.get(b.planetId)! - industry.get(a.planetId)! || a.planetId - b.planetId);
   const open = (c: Colony) => c.queue.length < Math.min(QUEUE_DEPTH, MAX_QUEUE_LENGTH);
 
@@ -212,10 +215,33 @@ export function planProduction(ai: Ai, demands: ShipDemand[]): void {
     )[0];
 
   for (const c of colonies) {
-    if (!open(c) || c.queue.some((q) => q.kind === "building")) continue;
+    if (c === gateSite || !open(c) || c.queue.some((q) => q.kind === "building")) continue;
     const choice = chooseBuilding(ai, c, (yardCount < yardsWanted && c === yardSite) || c === frontSite);
     if (choice) issue(ai, { type: "QueueBuilding", planetId: c.planetId, building: choice.building, tile: choice.tile });
   }
 
   queueShips(false);
+}
+
+/**
+ * The keystone gate wins the game, so once it can be raised the colony with
+ * the most industry starts on it and builds nothing else. Returns that colony.
+ */
+function planGate(ai: Ai, colonies: Colony[], industry: Map<number, number>): Colony | undefined {
+  const isGate = (b: BuildingId | null) => b !== null && isVictoryBuilding(b);
+  const underway = colonies.find((c) => c.queue.some((q) => q.kind === "building" && isGate(q.building)));
+  if (underway) return underway;
+  if (colonies.some((c) => c.tiles.some((t) => isGate(t.building)))) return undefined;
+  const gate = VICTORY_BUILDINGS.find((b) => buildingAvailable(b, ai.empire.research.known));
+  if (!gate) return undefined;
+  const sites = [...colonies].sort((a, b) => industry.get(b.planetId)! - industry.get(a.planetId)! || a.planetId - b.planetId);
+  for (const c of sites) {
+    const tile = freeTiles(ai, c)[0];
+    if (tile === undefined) continue;
+    if (issue(ai, { type: "QueueBuilding", planetId: c.planetId, building: gate, tile })) {
+      ai.notes.gate = c.planetId;
+      return c;
+    }
+  }
+  return undefined;
 }

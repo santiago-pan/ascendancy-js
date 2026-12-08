@@ -124,6 +124,8 @@ export const BuildingSchema = z.object({
   /** Workers fill lower numbers first. */
   staffingPriority: int(),
   defense: DefenseSchema.optional(),
+  /** Completing it wins the game. An empire may only build one. */
+  victory: z.boolean().optional(),
 });
 export type Building = z.infer<typeof BuildingSchema>;
 
@@ -274,6 +276,8 @@ export const AiRulesSchema = z.object({
     breakPeace: z.number(),
     /** Turns a peace holds before it will consider breaking it. */
     truce: nonNegInt(),
+    /** Added to how it feels about an empire raising a keystone gate. */
+    ascensionThreat: int(),
     /** Cancels trade, research and alliance below this. */
     cancel: z.number(),
     /** Lane jumps from its colonies to an empire's for a war to be worth fighting. */
@@ -347,6 +351,57 @@ export const DiplomacyRulesSchema = z.object({
 });
 export type DiplomacyRules = z.infer<typeof DiplomacyRulesSchema>;
 
+export const VictoryRulesSchema = z.object({
+  /** Points per unit of each, for the score that decides a game at its turn limit. */
+  score: z.object({ population: nonNegInt(), colony: nonNegInt(), tech: nonNegInt() }),
+  /** Turn limits a game can be set up with (besides none). */
+  turnLimits: z.array(posInt()),
+});
+
+export const DIFFICULTY_IDS = ["fair", "advantaged", "hostile"] as const;
+export type DifficultyId = (typeof DIFFICULTY_IDS)[number];
+
+export const DifficultySchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  /** Percent more industry and research for computer empires. */
+  output: nonNegInt(),
+  /** Computer empires' starting attitude towards human ones. */
+  wariness: int(),
+});
+
+export const EventEffectSchema = z.discriminatedUnion("kind", [
+  /** Add to (or, negative, take from) one colony's construction progress. */
+  z.object({ kind: z.literal("progress"), amount: int() }),
+  /** Change one colony's population, never below the minimum. */
+  z.object({ kind: z.literal("population"), amount: int() }),
+  /** Add to the empire's stockpile. */
+  z.object({ kind: z.literal("stockpile"), resource: z.enum(["research", "influence"]), amount: posInt() }),
+  /** Explore this many unexplored systems, nearest first. */
+  z.object({ kind: z.literal("explore"), amount: posInt() }),
+  /** Damage every ship in one fleet away from home, never destroying any. */
+  z.object({ kind: z.literal("fleetDamage"), amount: posInt() }),
+  /** Change every contact's attitude towards the empire. */
+  z.object({ kind: z.literal("attitude"), amount: int() }),
+]);
+export type EventEffect = z.infer<typeof EventEffectSchema>;
+
+export const RandomEventSchema = z.object({
+  name: z.string().min(1),
+  /** Shown to the player; {planet}, {system}, {fleet} and {amount} are filled in. */
+  text: z.string().min(1),
+  weight: posInt(),
+  effect: EventEffectSchema,
+});
+
+export const EventRulesSchema = z.object({
+  /** Percent chance each empire has of an event each turn. */
+  chance: nonNegInt(),
+  /** No events before this turn. */
+  minTurn: nonNegInt(),
+  events: z.record(z.string(), RandomEventSchema),
+});
+
 export const ContentSchema = z.object({
   galaxy: GalaxyTablesSchema,
   terrain: z.record(z.enum(TERRAIN_IDS), TerrainSchema),
@@ -360,6 +415,9 @@ export const ContentSchema = z.object({
   ai: AiRulesSchema,
   species: z.record(z.string(), SpeciesSchema),
   diplomacy: DiplomacyRulesSchema,
+  victory: VictoryRulesSchema,
+  difficulty: z.record(z.enum(DIFFICULTY_IDS), DifficultySchema),
+  events: EventRulesSchema,
 });
 export type Content = z.infer<typeof ContentSchema>;
 
@@ -502,5 +560,13 @@ function validateShips(c: Content): string[] {
     if (n >= rules.startingDesigns.length) problems.push(`ships.startingShips[${i}]: no starting design ${n}`);
   });
   if (rules.startingDesigns.length > rules.maxDesigns) problems.push("ships: more starting designs than maxDesigns");
+  // A victory building must be reachable: buildable, and unlocked by a tech.
+  const unlockedBuildings = new Set(Object.values(c.techs).flatMap((t) => t.unlocks.buildings));
+  for (const [id, b] of Object.entries(c.buildings)) {
+    if (!b.victory) continue;
+    if (!b.buildable) problems.push(`buildings.${id}: a victory building must be buildable`);
+    if (!unlockedBuildings.has(id)) problems.push(`buildings.${id}: no tech unlocks this victory building`);
+  }
+
   return problems;
 }

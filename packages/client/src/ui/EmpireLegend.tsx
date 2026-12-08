@@ -1,6 +1,6 @@
 import { personalityFor } from "@game/ai";
 import { CONTENT } from "@game/content";
-import { type FleetId, type GameState, type PlanetId, type SystemId, stanceBetween } from "@game/sim";
+import { type FleetId, type GameState, type PlanetId, type SystemId, keystoneSites, stanceBetween } from "@game/sim";
 import { fleetEta, myFleets } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
 import { empireColor, hex } from "../render/palette";
@@ -19,6 +19,7 @@ const STANCE_LABEL = { neutral: "neutral", war: "at war", peace: "at peace", all
 export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFleet, onOpenColony, onOpenDiplomacy }: Props) {
   const fleets = myFleets(game);
   const system = (id: SystemId) => game.galaxy.systems[id]!.name;
+  const gates = keystoneSites(game);
   return (
     <aside className="legend panel">
       <h3>
@@ -55,6 +56,18 @@ export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFlee
                   {stance && stance !== "unmet" && <span className={`stance ${stance}`}> · {STANCE_LABEL[stance]}</span>}
                 </div>
               )}
+              {gates
+                .filter((g) => g.empireId === e.id)
+                .map((g) => (
+                  <button
+                    key={g.planetId}
+                    className="link manage keystone-warning"
+                    onClick={() => onSelectSystem(game.galaxy.planets[g.planetId]!.systemId)}
+                    title="Whoever completes a Keystone Gate wins"
+                  >
+                    Keystone Gate at {game.galaxy.planets[g.planetId]!.name} · {g.percent}%
+                  </button>
+                ))}
               {e.id === PLAYER_ID && (
                 <button className="link manage" onClick={() => onOpenColony(e.homePlanetId)}>
                   Manage homeworld →

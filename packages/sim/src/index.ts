@@ -1,6 +1,8 @@
 export * from "./colony";
 export * from "./combat";
 export * from "./diplomacy";
+export * from "./difficulty";
+export * from "./events";
 export * from "./commands";
 export * from "./economy";
 export * from "./galaxy";
@@ -12,3 +14,5 @@ export * from "./ships";
 export * from "./state";
 export * from "./tech";
 export * from "./turn";
+export * from "./save";
+export * from "./victory";

@@ -90,6 +90,7 @@ const BUILDING_STYLE: Record<string, { color: string; code: string }> = {
   forge: { color: "#f29e4c", code: "FG" },
   spire: { color: "#6cb4ff", code: "RS" },
   assembly: { color: "#c49bff", code: "AH" },
+  keystone: { color: "#ffe08a", code: "KG" },
 };
 
 export function buildingStyle(id: string): { color: string; code: string } {

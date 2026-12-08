@@ -13,7 +13,8 @@ import {
 } from "@game/sim";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PLAYER_ID } from "./game/player";
-import { type GameConfig, defaultConfig, readHash, toSetup, writeHash } from "./game/setup";
+import { AUTOSAVE, writeSave } from "./game/saves";
+import { type GameConfig, defaultConfig, randomSeed, readHash, toSetup, writeHash } from "./game/setup";
 import { type Mode, Viewport } from "./render/Viewport";
 import { ColonyScreen } from "./ui/colony/ColonyScreen";
 import { EmpireLegend } from "./ui/EmpireLegend";
@@ -21,6 +22,9 @@ import { EventLog } from "./ui/EventLog";
 import { BattleViewer } from "./ui/battle/BattleViewer";
 import { DiplomacyScreen } from "./ui/diplomacy/DiplomacyScreen";
 import { FleetPanel } from "./ui/FleetPanel";
+import { SaveDialog } from "./ui/game/SaveDialog";
+import { SetupScreen } from "./ui/game/SetupScreen";
+import { VictoryScreen } from "./ui/game/VictoryScreen";
 import { ShipDesigner } from "./ui/ships/ShipDesigner";
 import { SystemHeader, SystemInterior } from "./ui/SystemInterior";
 import { SystemPanel } from "./ui/SystemPanel";
@@ -28,10 +32,89 @@ import { TechScreen } from "./ui/tech/TechScreen";
 import { TopBar } from "./ui/TopBar";
 import { TurnBar } from "./ui/TurnBar";
 
+interface Session {
+  /** Unique per game started or loaded, so the game view starts afresh. */
+  id: number;
+  config: GameConfig;
+  /** The game as started or loaded. The galaxy and homes never change in play, so the 3D views key off this. */
+  start: GameState;
+}
+
+let sessions = 0;
+const newSession = (config: GameConfig, start: GameState = createGame(toSetup(config))): Session => ({
+  id: ++sessions,
+  config,
+  start,
+});
+
 export function App() {
-  const [config, setConfig] = useState<GameConfig>(() => readHash(location.hash) ?? defaultConfig());
-  /** The game as generated. The galaxy and homes never change in play, so the 3D views key off this. */
-  const world: GameState = useMemo(() => createGame(toSetup(config)), [config]);
+  // A shared link starts its game straight away; otherwise the player sets one up first.
+  const [session, setSession] = useState<Session | null>(() => {
+    const config = readHash(location.hash);
+    return config ? newSession(config) : null;
+  });
+  const [setupOpen, setSetupOpen] = useState(session === null);
+  const [savesOpen, setSavesOpen] = useState(false);
+  const [victorySeen, setVictorySeen] = useState(false);
+  if (session === null) {
+    return (
+      <div className="app">
+        {savesOpen ? (
+          <SaveDialog
+            current={null}
+            onLoad={(state, config) => {
+              setSession(newSession(config, state));
+              setSavesOpen(false);
+              setSetupOpen(false);
+            }}
+            onClose={() => setSavesOpen(false)}
+          />
+        ) : (
+          <SetupScreen
+            initial={defaultConfig()}
+            onStart={(config) => {
+              setSession(newSession(config));
+              setSetupOpen(false);
+            }}
+            onLoad={() => setSavesOpen(true)}
+          />
+        )}
+      </div>
+    );
+  }
+  return (
+    <Game
+      key={session.id}
+      session={session}
+      setupOpen={setupOpen}
+      savesOpen={savesOpen}
+      victorySeen={victorySeen}
+      onSetupOpen={setSetupOpen}
+      onSavesOpen={setSavesOpen}
+      onVictorySeen={setVictorySeen}
+      onSession={(s) => {
+        setSession(s);
+        setSetupOpen(false);
+        setSavesOpen(false);
+        setVictorySeen(false);
+      }}
+    />
+  );
+}
+
+interface GameProps {
+  session: Session;
+  setupOpen: boolean;
+  savesOpen: boolean;
+  victorySeen: boolean;
+  onSetupOpen(open: boolean): void;
+  onSavesOpen(open: boolean): void;
+  onVictorySeen(seen: boolean): void;
+  onSession(session: Session): void;
+}
+
+function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSavesOpen, onVictorySeen, onSession }: GameProps) {
+  const { config, start: world } = session;
 
   const [game, setGame] = useState<GameState>(world);
   /** Orders the player has given this turn. They take effect when the turn ends. */
@@ -55,22 +138,10 @@ export function App() {
   const [battle, setBattle] = useState<BattleReport | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
 
-  // A new cluster resets everything and is written to the URL so it can be shared or reloaded.
+  // Each game remounts this component, so state starts fresh; the URL holds its setup so it can be shared.
   useEffect(() => {
     history.replaceState(null, "", writeHash(config));
-    setGame(world);
-    setPending([]);
-    setReport(null);
-    setMode({ kind: "map" });
-    setSelectedSystem(null);
-    setSelectedPlanet(null);
-    setColonyPlanet(null);
-    setSelectedFleet(null);
-    setTechOpen(false);
-    setDesignerOpen(false);
-    setDiplomacyOpen(false);
-    setBattle(null);
-  }, [config, world]);
+  }, [config]);
 
   // A fleet that's gone (settled, merged away) can't stay selected.
   useEffect(() => {
@@ -127,23 +198,32 @@ export function App() {
   const issue = useCallback((command: Command) => setPending((p) => [...p, command]), []);
 
   const endTurn = useCallback(() => {
+    if (game.victory) return;
     // The AI empires plan from the same state the player saw, so nobody reacts to anyone else's orders this turn.
     const ai = game.empires
       .filter((e) => e.id !== PLAYER_ID && !e.eliminated)
       .map((e) => ({ empireId: e.id, commands: planTurn(game, e.id) }));
     const result = resolveTurn(game, [{ empireId: PLAYER_ID, commands: pending }, ...ai]);
     setGame(result.state);
+    try {
+      writeSave(result.state, config, "Autosave", AUTOSAVE);
+    } catch {
+      // A full storage only costs the autosave.
+    }
     setPending([]);
     setReport({
       turn: game.turn,
-      events: result.events.filter((e) => e.empireId === PLAYER_ID || e.type === "EmpireEliminated"),
+      events: result.events.filter(
+        (e) => (e.empireId === PLAYER_ID && e.type !== "GameWon") || e.type === "EmpireEliminated",
+      ),
     });
-  }, [game, pending]);
+  }, [game, pending, config]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.target instanceof HTMLTextAreaElement) return;
+      if (setupOpen || savesOpen) return;
       const overlay = techOpen || designerOpen || diplomacyOpen || battle !== null;
       if (e.key === "Escape") {
         if (battle) setBattle(null);
@@ -164,7 +244,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay, setupOpen, savesOpen]);
 
   const overlayOpen = techOpen || designerOpen || diplomacyOpen || battle !== null;
   const battleSystems = useMemo(
@@ -191,7 +271,13 @@ export function App() {
 
       {mode.kind === "map" ? (
         <>
-          <TopBar config={config} onConfig={setConfig} autoRotate={autoRotate} onAutoRotate={setAutoRotate} />
+          <TopBar
+            config={config}
+            onNewGame={() => onSetupOpen(true)}
+            onSaves={() => onSavesOpen(true)}
+            autoRotate={autoRotate}
+            onAutoRotate={setAutoRotate}
+          />
           <EmpireLegend
             game={view}
             selectedFleet={selectedFleet}
@@ -270,6 +356,27 @@ export function App() {
           }}
           onViewBattle={setBattle}
           onClose={() => setReport(null)}
+        />
+      )}
+
+      {game.victory && !victorySeen && !setupOpen && (
+        <VictoryScreen game={game} onNewGame={() => onSetupOpen(true)} onClose={() => onVictorySeen(true)} />
+      )}
+
+      {setupOpen && (
+        <SetupScreen
+          initial={{ ...config, seed: randomSeed() }}
+          onStart={(c) => onSession(newSession(c))}
+          onLoad={() => onSavesOpen(true)}
+          onCancel={() => onSetupOpen(false)}
+        />
+      )}
+
+      {savesOpen && (
+        <SaveDialog
+          current={{ state: game, config }}
+          onLoad={(state, c) => onSession(newSession(c, state))}
+          onClose={() => onSavesOpen(false)}
         />
       )}
 

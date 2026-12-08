@@ -58,11 +58,13 @@ function play(seed: string): void {
     const result = resolveTurn(state, batches);
     tally(result.events, stats, firstCapture, state.turn);
     state = result.state;
-    if (state.empires.filter((e) => !e.eliminated).length <= 1) break;
+    if (state.victory) break;
   }
 
   const elapsed = Date.now() - start;
+  const v = state.victory;
   console.log(`\n=== ${seed} · ${size} · turn ${state.turn} · ${(elapsed / 1000).toFixed(1)}s · checksum ${checksum(state)}`);
+  console.log(v ? `won by ${v.winner} (${v.kind}) on turn ${v.turn}` : "no winner yet");
   console.log(
     `battles ${stats.battles} · invasions ${stats.invasions} (${stats.captures} taken) · rejected orders ${stats.rejected}` +
       ` · wars ${stats.wars} · treaties ${stats.treaties}` +
@@ -96,6 +98,7 @@ function tally(events: TurnEvent[], s: Stats, firstCapture: Record<string, numbe
       s.wars++;
       console.log(`  t${turn} ${e.by} declares war on ${e.against}${e.broke ? ` (breaking ${e.broke})` : ""}`);
     }
+    if (e.type === "KeystoneBegun" && e.empireId === e.by) console.log(`  t${turn} ${e.by} begins a keystone gate`);
     if (e.type === "TreatySigned" && e.empireId < e.other) {
       s.treaties++;
       console.log(`  t${turn} ${e.empireId} and ${e.other} sign ${e.treaty}`);

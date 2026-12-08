@@ -1,3 +1,4 @@
+import { isVictoryBuilding } from "./victory";
 import { type BuildingId, CONTENT, type PartId, TREATY_IDS, type TechId, type TreatyId } from "@game/content";
 import {
   adjustAttitude,
@@ -241,6 +242,7 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
         return fail("tile already has something queued");
       }
       if (colony.queue.length >= MAX_QUEUE_LENGTH) return fail(`queue is full (${MAX_QUEUE_LENGTH})`);
+      if (def.victory && hasVictoryBuilding(state, empireId)) return fail(`you can only raise one ${def.name}`);
       return ok;
     }
     case "CancelQueued": {
@@ -527,6 +529,16 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
     default:
       assertNever(command);
   }
+}
+
+/** Whether an empire has a victory building anywhere, built or queued. */
+function hasVictoryBuilding(state: GameState, empireId: EmpireId): boolean {
+  return state.colonies.some(
+    (c) =>
+      c.empireId === empireId &&
+      (c.tiles.some((t) => t.building !== null && isVictoryBuilding(t.building)) ||
+        c.queue.some((q) => q.kind === "building" && isVictoryBuilding(q.building))),
+  );
 }
 
 function activeOther(state: GameState, empireId: EmpireId, other: EmpireId): boolean {

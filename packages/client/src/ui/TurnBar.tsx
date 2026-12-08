@@ -20,7 +20,10 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch,
   const eta = head ? researchEtas(game, PLAYER_ID)[0]! : null;
   return (
     <div className="turnbar panel">
-      <div className="turn-number">Turn {game.turn}</div>
+      <div className="turn-number">
+        Turn {game.turn}
+        {game.turnLimit !== null && <span className="muted small"> / {game.turnLimit}</span>}
+      </div>
       <button className="research-button" onClick={onOpenResearch} title="Open research (R)">
         <span style={{ color: RESOURCE_STYLE.research.color }}>Research</span>{" "}
         {head ? (
@@ -44,8 +47,8 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch,
       <button onClick={onUndo} disabled={pendingCount === 0} title="Undo your last order this turn">
         Undo{pendingCount > 0 ? ` (${pendingCount})` : ""}
       </button>
-      <button className="end-turn" onClick={onEndTurn}>
-        End turn
+      <button className="end-turn" onClick={onEndTurn} disabled={game.victory !== null}>
+        {game.victory ? "Game over" : "End turn"}
       </button>
     </div>
   );

@@ -273,5 +273,17 @@
       "structure": 20,
       "troops": 0
     }
+  },
+  "keystone": {
+    "name": "Keystone Gate",
+    "description": "A precursor gate rebuilt and woken. The empire that completes one holds every lane in the cluster, and wins.",
+    "cost": 3500,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 9,
+    "victory": true
   }
 }

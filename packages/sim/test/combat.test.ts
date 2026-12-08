@@ -276,7 +276,7 @@ describe("a scripted war", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"bcccf607"`);
+    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"701d7eab"`);
   });
 });
 

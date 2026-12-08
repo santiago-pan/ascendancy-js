@@ -1,0 +1,20 @@
+{
+  "fair": {
+    "name": "Fair",
+    "description": "Computer empires play by exactly your rules.",
+    "output": 0,
+    "wariness": 0
+  },
+  "advantaged": {
+    "name": "Advantaged",
+    "description": "Computer empires make 25% more industry and research.",
+    "output": 25,
+    "wariness": 0
+  },
+  "hostile": {
+    "name": "Hostile",
+    "description": "Computer empires make 50% more industry and research, and meet you with suspicion.",
+    "output": 50,
+    "wariness": -25
+  }
+}

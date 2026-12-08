@@ -1,3 +1,4 @@
+import { wariness } from "../difficulty";
 import { CONTENT, type SpeciesAbility, type TreatyId } from "@game/content";
 import type { Empire, GameState } from "../state";
 import type { Relation, Stance } from "./types";
@@ -122,7 +123,10 @@ export function firstContact(state: GameState, x: Empire, y: Empire): Relation {
     stance: peaceful ? "peace" : "neutral",
     trade: false,
     research: false,
-    attitude: [hasAbility(b, "envoys") ? envoys : 0, hasAbility(a, "envoys") ? envoys : 0],
+    attitude: [
+      (hasAbility(b, "envoys") ? envoys : 0) + wariness(state, a, b),
+      (hasAbility(a, "envoys") ? envoys : 0) + wariness(state, b, a),
+    ],
   };
 }
 

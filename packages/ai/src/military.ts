@@ -10,6 +10,7 @@ import {
   findDesign,
   garrison,
   isStationary,
+  keystoneSites,
   planRoute,
 } from "@game/sim";
 import {
@@ -157,13 +158,16 @@ function chooseTarget(ai: Ai, army: Fleet[], strengthNow: Force): Target | null 
   for (const f of army) hpAt.set(destination(f), (hpAt.get(destination(f)) ?? 0) + addFleet(emptyForce(), ai.empire, f).hp);
   const base = [...hpAt].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? ai.empire.homeSystemId;
   let best: { t: Target; score: number } | null = null;
+  const gates = new Set(keystoneSites(ai.state).map((s) => s.planetId));
   for (const c of knownEnemyColonies(ai)) {
     const systemId = systemOf(ai, c);
     const dist = ai.distances(base)[systemId]!;
     if (dist === Infinity) continue;
     const e = enemyForceAt(ai, systemId);
     const effort = 1 + e.hp * (1 + damagePerRound(e.guns, 0)) / 20 + garrison(c) * 3;
-    const value = planetValue(ai.state.seed, ai.state.galaxy.planets[c.planetId]!) + c.population * 2;
+    // A keystone gate going up is worth stopping above anything else.
+    const gate = gates.has(c.planetId) ? 4 : 1;
+    const value = gate * (planetValue(ai.state.seed, ai.state.galaxy.planets[c.planetId]!) + c.population * 2);
     const feasible = outmatches(strengthNow, e, margin) ? 1 : 0.05;
     const score = (feasible * value) / effort / (1 + dist / 400);
     if (!best || score > best.score || (score === best.score && c.planetId < best.t.colony.planetId)) {

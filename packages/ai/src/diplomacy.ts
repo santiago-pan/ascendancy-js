@@ -1,11 +1,26 @@
 import { CONTENT, TREATY_IDS, type TreatyId } from "@game/content";
-import { type EmpireId, attitude, contacts, findEmpire, findRelation, hasTreaty, stanceBetween } from "@game/sim";
+import {
+  type EmpireId,
+  attitude,
+  contacts,
+  findEmpire,
+  findRelation,
+  hasTreaty,
+  keystoneSites,
+  stanceBetween,
+} from "@game/sim";
 import { type Ai, issue, knownForeignColonies, myColonies, myFleets, systemOf, visibleForeignFleets } from "./context";
 import { fleetKind } from "./fleets";
 import { addColony, addFleet, emptyForce, strength } from "./military";
 
-/** How this empire feels about another, coloured by its personality's trust. */
-const feeling = (ai: Ai, other: EmpireId) => attitude(ai.state, ai.empire.id, other) + ai.personality.trust;
+/** Empires raising a keystone gate, which everyone knows about. */
+const ascending = (ai: Ai) => new Set(keystoneSites(ai.state).map((s) => s.empireId));
+
+/** How this empire feels about another, coloured by its personality's trust, and by fear of a keystone. */
+function feeling(ai: Ai, other: EmpireId): number {
+  const threat = ascending(ai).has(other) ? CONTENT.ai.diplomacy.ascensionThreat : 0;
+  return attitude(ai.state, ai.empire.id, other) + ai.personality.trust + threat;
+}
 
 /**
  * Our army against what we know of theirs (their colonies' defences and any
@@ -71,8 +86,16 @@ export function planDiplomacy(ai: Ai): void {
     }
   }
 
-  // War: one at a time, against someone it dislikes, can reach and can beat.
+  // War: one at a time, against someone it dislikes, can reach and can beat; and always against a keystone.
   const wars = others.filter((id) => stanceBetween(ai.state, me, id) === "war");
+  const threats = ascending(ai);
+  for (const id of others) {
+    if (!threats.has(id) || stanceBetween(ai.state, me, id) === "war" || !withinReach(ai, id)) continue;
+    if (issue(ai, { type: "DeclareWar", on: id })) {
+      notes.push(`war ${id} (keystone)`);
+      wars.push(id);
+    }
+  }
   if (wars.length === 0) {
     const target = others
       .filter((id) => {

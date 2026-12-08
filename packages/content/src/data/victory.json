@@ -1,0 +1,12 @@
+{
+  "score": {
+    "population": 1,
+    "colony": 5,
+    "tech": 10
+  },
+  "turnLimits": [
+    150,
+    250,
+    400
+  ]
+}

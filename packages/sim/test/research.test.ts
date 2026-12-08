@@ -223,7 +223,7 @@ describe("a scripted 80-turn game with research", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(80))).toMatchInlineSnapshot(`"e85e0022"`);
+    expect(checksum(play(80))).toMatchInlineSnapshot(`"bc9d36b7"`);
   });
 });
 

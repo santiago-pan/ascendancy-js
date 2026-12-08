@@ -27,7 +27,7 @@ function newGame(seed: string, empires = 4, galaxySize: "small" | "medium" = "me
 /** Every empire played by the AI, for some turns. */
 function play(state: GameState, turns: number, idle: string[] = []) {
   const events: TurnEvent[] = [];
-  for (let t = 0; t < turns; t++) {
+  for (let t = 0; t < turns && !state.victory; t++) {
     const batches: CommandBatch[] = state.empires
       .filter((e) => !e.eliminated && !idle.includes(e.id))
       .map((e) => ({ empireId: e.id, commands: planTurn(state, e.id) }));
@@ -166,6 +166,13 @@ describe("diplomacy", () => {
     expect(types(commands)).not.toContain("Invade");
   });
 
+  it("goes to war with anyone raising a keystone gate, peace or no peace", () => {
+    const { s, e2 } = pair("peace", [60, 60]);
+    const home = s.colonies.find((c) => c.planetId === e2.homePlanetId)!;
+    home.queue.push({ kind: "building", building: "keystone", tile: home.tiles.findIndex((t) => t.building === null) });
+    expect(planTurn(s, "e1", "scholar")).toContainEqual({ type: "DeclareWar", on: "e2" });
+  });
+
   it("happens in an AI-only game: contact, treaties and wars", () => {
     expect(count("Contact")).toBeGreaterThan(0);
     expect(count("TreatySigned")).toBeGreaterThan(0);
@@ -174,6 +181,19 @@ describe("diplomacy", () => {
 });
 
 const findRelationOf = (s: GameState) => s.relations[0]!;
+
+describe("the keystone gate", () => {
+  it("is raised, at the colony with the most industry, as soon as it can be", () => {
+    const state = play(newGame("ai-keystone"), 30).state;
+    state.empires[0]!.research.known.push("s_keystone");
+    const { commands, notes } = explainTurn(state, "e1");
+    expect(commands).toContainEqual(expect.objectContaining({ type: "QueueBuilding", building: "keystone" }));
+    expect(notes.gate).toBeDefined();
+    // And only once.
+    const after = play(state, 1).state;
+    expect(planTurn(after, "e1").some((c) => c.type === "QueueBuilding" && c.building === "keystone")).toBe(false);
+  });
+});
 
 describe("an AI-only game", () => {
   it("expands, researches and builds ships", () => {
@@ -185,6 +205,11 @@ describe("an AI-only game", () => {
       expect(count("ShipBuilt", e.id)).toBeGreaterThan(5);
       expect(e.designs.length).toBeGreaterThan(CONTENT.ships.startingDesigns.length);
     }
+  });
+
+  it("is won by someone", () => {
+    expect(long.state.victory).not.toBeNull();
+    expect(count("GameWon")).toBe(long.state.empires.length);
   });
 
   it("fights, and takes colonies by invasion", () => {
@@ -200,6 +225,6 @@ describe("an AI-only game", () => {
   });
 
   it("plays out the same every time (golden checksum)", () => {
-    expect(checksum(long.state)).toMatchInlineSnapshot(`"6b336850"`);
+    expect(checksum(long.state)).toMatchInlineSnapshot(`"ea89e844"`);
   });
 });

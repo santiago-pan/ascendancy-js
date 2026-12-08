@@ -591,5 +591,24 @@
         }
       }
     ]
+  },
+  "s_keystone": {
+    "name": "Keystone Theory",
+    "description": "How the dead gate network was once anchored, and how a single keystone could wake all of it again.",
+    "branch": "society",
+    "tier": 5,
+    "cost": 1500,
+    "prereqs": [
+      "s_senate",
+      "p_fold",
+      "b_longevity"
+    ],
+    "unlocks": {
+      "buildings": [
+        "keystone"
+      ],
+      "parts": []
+    },
+    "effects": []
   }
 }

@@ -178,3 +178,27 @@ describe("species", () => {
     expect(() => loadContent(d)).toThrow(/"gas" has no surface/);
   });
 });
+
+describe("victory, difficulty and events", () => {
+  it("has a victory building that a tech unlocks", () => {
+    const gates = Object.entries(CONTENT.buildings).filter(([, b]) => b.victory);
+    expect(gates.length).toBeGreaterThan(0);
+    const c = clone();
+    c.techs.s_keystone.unlocks.buildings = [];
+    expect(() => loadContent(c)).toThrow(/no tech unlocks this victory building/);
+  });
+
+  it("has three difficulties, the fairest giving no bonus", () => {
+    expect(Object.keys(CONTENT.difficulty)).toEqual(["fair", "advantaged", "hostile"]);
+    expect(CONTENT.difficulty.fair).toMatchObject({ output: 0, wariness: 0 });
+  });
+
+  it("has events with known effects, whose text only uses known placeholders", () => {
+    for (const [id, e] of Object.entries(CONTENT.events.events)) {
+      for (const m of e.text.matchAll(/\{(\w+)\}/g)) expect(["planet", "system", "fleet", "amount"], id).toContain(m[1]);
+    }
+    const c = clone();
+    c.events.events.solar_storm.effect.kind = "supernova";
+    expect(() => loadContent(c)).toThrow(/Invalid content/);
+  });
+});

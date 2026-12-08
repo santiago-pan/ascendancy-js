@@ -52,7 +52,8 @@
     "e_frames": 1.5,
     "p_deflect": 1,
     "e_armor": 1,
-    "p_plasma": 1
+    "p_plasma": 1,
+    "s_keystone": 4
   },
   "planning": {
     "maxSettlers": 2,
@@ -66,6 +67,7 @@
     "declareWar": -5,
     "breakPeace": -45,
     "truce": 25,
+    "ascensionThreat": -60,
     "cancel": -30,
     "warReach": 4,
     "sueForPeace": 0.6

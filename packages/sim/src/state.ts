@@ -1,4 +1,4 @@
-import { CONTENT, type SpeciesId } from "@game/content";
+import { CONTENT, type DifficultyId, type SpeciesId } from "@game/content";
 import { hasAbility } from "./diplomacy/relations";
 import type { Proposal, Relation } from "./diplomacy/types";
 import { foundColony } from "./colony/found";
@@ -12,6 +12,7 @@ import type { ResearchState } from "./tech/research";
 import { explore } from "./ships/explore";
 import { spawnFleet } from "./ships/fleet";
 import type { Fleet, ShipDesign } from "./ships/types";
+import type { Victory } from "./victory";
 
 export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
 
@@ -25,7 +26,7 @@ export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
  * history.
  */
 
-export const STATE_VERSION = 7;
+export const STATE_VERSION = 8;
 
 export type EmpireId = string;
 
@@ -42,6 +43,8 @@ export interface Empire {
   id: EmpireId;
   name: string;
   species: SpeciesId;
+  /** Played by a person. Difficulty only ever favours computer empires. */
+  human: boolean;
   /** Research points not yet spent; the research queue draws on this. */
   stockpile: EmpireStock;
   research: ResearchState;
@@ -74,6 +77,11 @@ export interface GameState {
   relations: Relation[];
   /** Treaties offered and not yet answered. */
   proposals: Proposal[];
+  difficulty: DifficultyId;
+  /** The game is decided on score at the end of this turn, if set. */
+  turnLimit: number | null;
+  /** Set once the game is won; no more turns are played after that. */
+  victory: Victory | null;
 }
 
 export interface EmpireSetup {
@@ -81,12 +89,18 @@ export interface EmpireSetup {
   name: string;
   /** Chosen species; empires without one are given one, different from the others' while any are left. */
   species?: SpeciesId;
+  /** Played by a person (default false). */
+  human?: boolean;
 }
 
 export interface GameSetup {
   seed: string;
   galaxySize: GalaxySize;
   empires: EmpireSetup[];
+  /** Default "fair". */
+  difficulty?: DifficultyId;
+  /** Default none. */
+  turnLimit?: number | null;
 }
 
 export function createGame(setup: GameSetup): GameState {
@@ -95,6 +109,13 @@ export function createGame(setup: GameSetup): GameState {
   for (const e of setup.empires) {
     if (ids.has(e.id)) throw new Error(`createGame: duplicate empire id "${e.id}"`);
     ids.add(e.id);
+  }
+
+  const difficulty = setup.difficulty ?? "fair";
+  if (!CONTENT.difficulty[difficulty]) throw new Error(`createGame: unknown difficulty "${difficulty}"`);
+  const turnLimit = setup.turnLimit ?? null;
+  if (turnLimit !== null && (!Number.isInteger(turnLimit) || turnLimit < 1)) {
+    throw new Error(`createGame: bad turn limit ${turnLimit}`);
   }
 
   const maxEmpires = GALAXY_SIZES[setup.galaxySize].maxEmpires;
@@ -114,6 +135,7 @@ export function createGame(setup: GameSetup): GameState {
     id: e.id,
     name: e.name,
     species: species[i]!,
+    human: e.human ?? false,
     stockpile: { research: 0, influence: 0 },
     research: { known: [], queue: [] },
     designs: [],
@@ -140,6 +162,9 @@ export function createGame(setup: GameSetup): GameState {
     nextId: 1,
     relations: [],
     proposals: [],
+    difficulty,
+    turnLimit,
+    victory: null,
   };
 
   // Starting designs and ships, and the home system explored.

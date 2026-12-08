@@ -113,6 +113,29 @@ function describe(game: GameState, e: TurnEvent): Line | null {
       return { text: `${empireName(game, e.to)} let your ${TREATY_NAME[e.treaty].toLowerCase()} offer lapse` };
     case "GiftReceived":
       return { text: `${empireName(game, e.from)} sent a gift of ${e.amount} influence`, diplomacy: true, tone: "good" };
+    case "RandomEvent": {
+      const def = CONTENT.events.events[e.event];
+      const f = e.fleetId !== null ? fleet(e.fleetId)?.name ?? "A fleet" : "";
+      const text = (def?.text ?? e.event)
+        .replace("{planet}", e.planetId !== null ? planet(e.planetId) : "")
+        .replace("{system}", e.systemId !== null ? system(e.systemId) : "")
+        .replace("{fleet}", f)
+        .replace("{amount}", String(e.amount));
+      const good = def ? def.effect.amount > 0 && def.effect.kind !== "fleetDamage" : false;
+      return {
+        text: `${def?.name ?? "Event"}: ${text}`,
+        tone: good ? "good" : "bad",
+        ...(e.fleetId !== null ? { fleetId: e.fleetId } : e.planetId !== null ? { planetId: e.planetId } : {}),
+      };
+    }
+    case "KeystoneBegun":
+      return e.by === PLAYER_ID
+        ? { text: `Work has begun on a Keystone Gate at ${planet(e.planetId)}. Everyone knows.`, planetId: e.planetId }
+        : {
+            text: `${empireName(game, e.by)} has begun raising a Keystone Gate at ${planet(e.planetId)}! Stop it before it wakes.`,
+            systemId: game.galaxy.planets[e.planetId]!.systemId,
+            tone: "bad",
+          };
     case "CommandRejected":
       return { text: `Order rejected: ${e.reason}` };
     default:
