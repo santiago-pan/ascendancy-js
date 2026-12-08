@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 let glow: THREE.Texture | undefined;
 let ring: THREE.Texture | undefined;
+let fleet: THREE.Texture | undefined;
 
 function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void): THREE.Texture {
   const canvas = document.createElement("canvas");
@@ -38,6 +39,24 @@ export function ringTexture(): THREE.Texture {
     ctx.stroke();
   });
   return ring;
+}
+
+/** A filled chevron with a dark outline, white; tint it per empire. Shared. */
+export function fleetTexture(): THREE.Texture {
+  fleet ??= canvasTexture(64, (ctx, s) => {
+    ctx.beginPath();
+    ctx.moveTo(s * 0.5, s * 0.12);
+    ctx.lineTo(s * 0.86, s * 0.84);
+    ctx.lineTo(s * 0.5, s * 0.66);
+    ctx.lineTo(s * 0.14, s * 0.84);
+    ctx.closePath();
+    ctx.fillStyle = "white";
+    ctx.strokeStyle = "rgba(0,0,0,0.85)";
+    ctx.lineWidth = s * 0.07;
+    ctx.stroke();
+    ctx.fill();
+  });
+  return fleet;
 }
 
 /** Background starfield on a large sphere. Deterministic so it doesn't flicker between views. */

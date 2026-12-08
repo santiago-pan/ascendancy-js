@@ -6,6 +6,7 @@ export * from "./hash";
 export * from "./replay";
 export * from "./resources";
 export * from "./rng";
+export * from "./ships";
 export * from "./state";
 export * from "./tech";
 export * from "./turn";

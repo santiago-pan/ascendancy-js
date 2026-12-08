@@ -10,7 +10,10 @@ import {
   type Tile,
   buildingAvailable,
   colonyYield,
+  designStats,
   empireModifiers,
+  hasShipyard,
+  type QueueItem,
   findColony,
   generateSurface,
   freeWorkers,
@@ -192,11 +195,17 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
                         : `Can't build here: ${brushPreview.reason}`}
                   </p>
                 )}
-                <QueuePanel colony={colony} yields={yields} onCancel={(index) => onCommand({ type: "CancelQueued", planetId, index })} />
+                <ShipyardPanel game={game} colony={colony} onCommand={onCommand} />
+                <QueuePanel
+                  game={game}
+                  colony={colony}
+                  yields={yields}
+                  onCancel={(index) => onCommand({ type: "CancelQueued", planetId, index })}
+                />
               </>
             ) : (
               <p className="muted small">
-                {colony ? "Another empire's colony." : "Unsettled. Colony ships arrive in M5."}
+                {colony ? "Another empire's colony." : "Unsettled. Send a fleet with a colony ship to settle it."}
               </p>
             )}
 
@@ -256,7 +265,75 @@ function ColonyStats({ colony, yields }: { colony: Colony; yields: ColonyYield }
   );
 }
 
-function QueuePanel({ colony, yields, onCancel }: { colony: Colony; yields: ColonyYield; onCancel(i: number): void }) {
+const SHIP_STYLE = { color: "#8fa8d8", code: "▲" };
+
+function queueItemInfo(game: GameState, colony: Colony, q: QueueItem) {
+  if (q.kind === "building") {
+    const b = CONTENT.buildings[q.building]!;
+    return { name: b.name, cost: b.cost, style: buildingStyle(q.building), key: `b${q.tile}` };
+  }
+  const empire = game.empires.find((e) => e.id === colony.empireId)!;
+  const design = empire.designs.find((d) => d.id === q.design);
+  return {
+    name: design ? `${design.name} (ship)` : "Unknown ship",
+    cost: design ? designStats(design).cost : 0,
+    style: SHIP_STYLE,
+    key: `s${q.design}`,
+  };
+}
+
+/** The empire's ship designs, buildable here if the colony has a shipyard. */
+function ShipyardPanel({ game, colony, onCommand }: { game: GameState; colony: Colony; onCommand(c: Command): void }) {
+  const empire = game.empires.find((e) => e.id === colony.empireId)!;
+  const yard = hasShipyard(colony);
+  return (
+    <>
+      <h3>Ships</h3>
+      {!yard ? (
+        <p className="muted small">
+          Needs an {CONTENT.buildings[CONTENT.ships.shipyardBuilding]!.name} on this colony to build ships.
+        </p>
+      ) : (
+        <ul className="build-list ship-build-list">
+          {empire.designs.map((d) => {
+            const s = designStats(d);
+            return (
+              <li key={d.id}>
+                <button
+                  className="build-item"
+                  onClick={() => onCommand({ type: "QueueShip", planetId: colony.planetId, design: d.id })}
+                >
+                  <span className="build-glyph" style={{ background: SHIP_STYLE.color }}>
+                    {SHIP_STYLE.code}
+                  </span>
+                  <span className="build-name">{d.name}</span>
+                  <span className="muted small build-cost">{s.cost} ind</span>
+                  <span className="small build-stats">
+                    {s.speed} ly/turn{s.attack ? ` · attack ${s.attack}` : ""}
+                    {s.colonize ? " · colony pod" : ""}
+                    {s.sensor ? ` · sensors ${s.sensor}` : ""}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function QueuePanel({
+  game,
+  colony,
+  yields,
+  onCancel,
+}: {
+  game: GameState;
+  colony: Colony;
+  yields: ColonyYield;
+  onCancel(i: number): void;
+}) {
   const industry = yields.total.industry;
   let cumulative = -colony.progress;
   return (
@@ -267,17 +344,18 @@ function QueuePanel({ colony, yields, onCancel }: { colony: Colony; yields: Colo
       ) : (
         <ol className="queue">
           {colony.queue.map((q, i) => {
-            const cost = CONTENT.buildings[q.building]!.cost;
+            const info = queueItemInfo(game, colony, q);
+            const cost = info.cost;
             cumulative += cost;
             const eta = industry > 0 ? Math.max(1, Math.ceil(cumulative / industry)) : Infinity;
-            const pct = i === 0 ? Math.min(100, Math.round((colony.progress / cost) * 100)) : 0;
+            const pct = i === 0 && cost > 0 ? Math.min(100, Math.round((colony.progress / cost) * 100)) : 0;
             return (
-              <li key={`${q.tile}-${i}`}>
-                <span className="build-glyph small" style={{ background: buildingStyle(q.building).color }}>
-                  {buildingStyle(q.building).code}
+              <li key={`${info.key}-${i}`}>
+                <span className="build-glyph small" style={{ background: info.style.color }}>
+                  {info.style.code}
                 </span>
                 <span className="queue-name">
-                  {CONTENT.buildings[q.building]!.name}
+                  {info.name}
                   <div className="bar">
                     <div className="bar-fill" style={{ width: `${pct}%`, background: RESOURCE_STYLE.industry.color }} />
                   </div>

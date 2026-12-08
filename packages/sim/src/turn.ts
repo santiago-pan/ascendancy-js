@@ -2,13 +2,15 @@ import type { BuildingId, TechId } from "@game/content";
 import { growthPhase, productionPhase } from "./colony/phases";
 import type { ColonyYield } from "./colony/yield";
 import { type Command, type CommandBatch, applyCommand, validateCommand } from "./commands";
-import type { PlanetId } from "./galaxy/types";
+import type { PlanetId, SystemId } from "./galaxy/types";
+import { colonizationPhase, movementPhase } from "./ships/phases";
+import type { DesignId, FleetId } from "./ships/types";
 import { cloneData } from "./hash";
 import { Rng } from "./rng";
 import { type EmpireId, type GameState, compareIds } from "./state";
 import { researchPhase } from "./tech/phase";
 
-export { growthPhase, productionPhase, researchPhase };
+export { colonizationPhase, growthPhase, movementPhase, productionPhase, researchPhase };
 
 /** Things that happened during a turn, for the UI and the log. Plain data. */
 export type TurnEvent =
@@ -19,7 +21,13 @@ export type TurnEvent =
   | { type: "BuildingCancelled"; empireId: EmpireId; planetId: PlanetId; building: BuildingId; tile: number }
   | { type: "ColonyGrew"; empireId: EmpireId; planetId: PlanetId; population: number }
   | { type: "ColonyStarved"; empireId: EmpireId; planetId: PlanetId; population: number }
-  | { type: "TechResearched"; empireId: EmpireId; tech: TechId };
+  | { type: "TechResearched"; empireId: EmpireId; tech: TechId }
+  | { type: "ShipBuilt"; empireId: EmpireId; planetId: PlanetId; design: DesignId; fleetId: FleetId }
+  | { type: "ShipCancelled"; empireId: EmpireId; planetId: PlanetId; design: DesignId }
+  | { type: "FleetArrived"; empireId: EmpireId; fleetId: FleetId; systemId: SystemId }
+  | { type: "SystemExplored"; empireId: EmpireId; systemId: SystemId }
+  | { type: "ColonyFounded"; empireId: EmpireId; planetId: PlanetId; fleetId: FleetId }
+  | { type: "ColonizeFailed"; empireId: EmpireId; planetId: PlanetId; fleetId: FleetId; reason: string };
 
 export interface TurnContext {
   /** The single RNG stream for this turn. Phases must draw only from this. */
@@ -59,7 +67,6 @@ export const ordersPhase = (batches: readonly CommandBatch[]): Phase => (draft, 
 
 // Phases that arrive in later milestones. They're listed here so the order is
 // fixed from the start; each is a no-op until its milestone fills it in.
-export const movementPhase: Phase = () => {}; // M5
 export const combatPhase: Phase = () => {}; // M6
 export const diplomacyPhase: Phase = () => {}; // M8
 export const eventsPhase: Phase = () => {}; // M9
@@ -69,6 +76,7 @@ export const TURN_PHASES: readonly Phase[] = [
   productionPhase,
   researchPhase,
   growthPhase,
+  colonizationPhase,
   movementPhase,
   combatPhase,
   diplomacyPhase,

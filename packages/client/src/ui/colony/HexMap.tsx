@@ -47,7 +47,9 @@ export function HexMap(props: Props) {
   const { radius, tiles, yields, queue, selected, hovered, brush, brushPreview } = props;
   const w = S * SQ3 * (2 * radius + 1) + 16;
   const h = S * (3 * radius + 2) + 16;
-  const queued = new Map(queue.map((q, i) => [q.tile, { ...q, n: i + 1 }]));
+  const queued = new Map(
+    queue.flatMap((q, i) => (q.kind === "building" ? [[q.tile, { ...q, n: i + 1 }] as const] : [])),
+  );
 
   return (
     <svg className="hexmap" viewBox={`${-w / 2} ${-h / 2} ${w} ${h}`} onMouseLeave={() => props.onHover(null)}>

@@ -1,7 +1,10 @@
 import { CONTENT } from "@game/content";
+import { designStats } from "../ships/design";
+import { findDesign, spawnFleet } from "../ships/fleet";
 import { empireModifiers, findEmpire } from "../state";
 import { isTerrainBuildable } from "../tech/modifiers";
 import type { Phase } from "../turn";
+import type { Colony } from "./types";
 import { building, colonyYield } from "./yield";
 
 /**
@@ -21,8 +24,30 @@ export const productionPhase: Phase = (draft, ctx) => {
     empire.stockpile.influence += y.total.influence;
 
     colony.progress += y.total.industry;
+    const systemId = draft.galaxy.planets[colony.planetId]!.systemId;
     while (colony.queue.length > 0) {
       const head = colony.queue[0]!;
+      if (head.kind === "ship") {
+        const design = findDesign(empire, head.design);
+        if (!design || !hasShipyard(colony)) {
+          colony.queue.shift();
+          ctx.events.push({ type: "ShipCancelled", empireId: colony.empireId, planetId: colony.planetId, design: head.design });
+          continue;
+        }
+        const cost = designStats(design).cost;
+        if (colony.progress < cost) break;
+        colony.progress -= cost;
+        colony.queue.shift();
+        const fleet = spawnFleet(draft, empire, systemId, [design.id]);
+        ctx.events.push({
+          type: "ShipBuilt",
+          empireId: colony.empireId,
+          planetId: colony.planetId,
+          design: design.id,
+          fleetId: fleet.id,
+        });
+        continue;
+      }
       const tile = colony.tiles[head.tile];
       if (!tile || tile.building !== null || !isTerrainBuildable(tile.terrain, mods)) {
         colony.queue.shift();
@@ -48,10 +73,15 @@ export const productionPhase: Phase = (draft, ctx) => {
         tile: head.tile,
       });
     }
-    // Industry with nothing to build is lost (shipbuilding arrives in M5).
+    // Industry with nothing to build is lost.
     if (colony.queue.length === 0) colony.progress = 0;
   }
 };
+
+/** Whether a colony can build ships. */
+export function hasShipyard(colony: Colony): boolean {
+  return colony.tiles.some((t) => t.building === CONTENT.ships.shipyardBuilding);
+}
 
 /**
  * Growth: surplus food is saved towards the next population point, up to the

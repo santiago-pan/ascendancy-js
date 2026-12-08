@@ -225,7 +225,7 @@
   },
   "shipyard": {
     "name": "Orbital Shipyard",
-    "description": "Docks and gantries for building starships. Ship construction arrives in M5.",
+    "description": "Docks and gantries for building starships. A colony needs one to build ships.",
     "cost": 50,
     "workers": 0,
     "housing": 0,

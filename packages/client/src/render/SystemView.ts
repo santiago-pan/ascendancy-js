@@ -36,8 +36,13 @@ export class SystemView implements View {
   private hovered: PlanetId | null = null;
   private selected: PlanetId | null = null;
 
-  constructor(galaxy: Galaxy, systemId: SystemId, homes: ReadonlyMap<PlanetId, number>) {
+  /**
+   * `owners` colours each settled planet by its empire. An unexplored system
+   * shows only its star: the player doesn't know what orbits it yet.
+   */
+  constructor(galaxy: Galaxy, systemId: SystemId, owners: ReadonlyMap<PlanetId, number>, explored: boolean) {
     const system = galaxy.systems[systemId]!;
+    const planetIds = explored ? system.planetIds : [];
     const starColor = STAR_COLORS[system.starClass];
     const starScale = STAR_SCALE[system.starClass];
 
@@ -63,10 +68,10 @@ export class SystemView implements View {
     const light = new THREE.PointLight(starColor, 3.2, 0, 0);
     this.scene.add(light, new THREE.AmbientLight(0x8899bb, 0.25));
 
-    const outer = Math.max(4, ...system.planetIds.map((pid) => galaxy.planets[pid]!.orbit));
+    const outer = Math.max(4, ...planetIds.map((pid) => galaxy.planets[pid]!.orbit));
     this.camera.position.set(0, orbitRadius(outer) * 0.95, orbitRadius(outer) * 1.55);
 
-    for (const pid of system.planetIds) {
+    for (const pid of planetIds) {
       const p = galaxy.planets[pid]!;
       const r = orbitRadius(p.orbit);
 
@@ -108,7 +113,7 @@ export class SystemView implements View {
         body.add(rings);
       }
 
-      const homeColor = homes.get(pid);
+      const homeColor = owners.get(pid);
       if (homeColor !== undefined) {
         const marker = new THREE.Sprite(
           new THREE.SpriteMaterial({ map: ringTexture(), color: homeColor, depthWrite: false, transparent: true }),

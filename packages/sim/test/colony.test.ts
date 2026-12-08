@@ -223,7 +223,7 @@ describe("construction", () => {
     ]);
     const after = findColony(s.state, planetId)!;
     expect(after.tiles[t1]!.building).toBe("grow_dome");
-    expect(after.queue).toEqual([{ building: "spire", tile: t2 }]);
+    expect(after.queue).toEqual([{ kind: "building", building: "spire", tile: t2 }]);
     expect(after.progress).toBe(3);
     expect(s.events.some((e) => e.type === "BuildingCompleted")).toBe(true);
   });
@@ -344,6 +344,6 @@ describe("a scripted 60-turn homeworld", () => {
   });
 
   it("is pinned to a golden checksum (update only when colony rules change on purpose)", () => {
-    expect(checksum(play(60))).toMatchInlineSnapshot(`"07fe20a4"`);
+    expect(checksum(play(60))).toMatchInlineSnapshot(`"083f1a6d"`);
   });
 });

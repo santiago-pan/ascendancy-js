@@ -3,12 +3,23 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { STAR_COLORS, STAR_SCALE, WORLD_SCALE } from "./palette";
-import { glowTexture, makeStarfield, ringTexture } from "./textures";
+import { fleetTexture, glowTexture, makeStarfield, ringTexture } from "./textures";
 import { type PickResult, type View, disposeScene, easeInOut } from "./view";
 
-export interface HomeMarker {
-  systemId: SystemId;
+/** A fleet on the map: at `systemId`, or a fraction `t` of the way along the lane to `next`. */
+export interface FleetMarker {
+  id: number;
   color: number;
+  systemId: SystemId;
+  next: SystemId | null;
+  t: number;
+  selected: boolean;
+}
+
+/** A route to draw: from a fleet's position through a list of systems. */
+export interface RouteLine {
+  from: { systemId: SystemId; next: SystemId | null; t: number };
+  systems: SystemId[];
 }
 
 interface StarObjects {
@@ -16,12 +27,15 @@ interface StarObjects {
   glow: THREE.Sprite;
   label: HTMLDivElement;
   baseGlow: number;
+  ring: THREE.Sprite | null;
 }
 
 const LANE_COLOR = 0x5b7fc0;
 const LANE_HIGHLIGHT = 0xa9c8ff;
+const ROUTE_COLOR = 0xffd166;
+const PREVIEW_COLOR = 0xffffff;
 
-/** The rotatable 3D cluster: stars, lanes, names and home markers. */
+/** The rotatable 3D cluster: stars, lanes, names, owner rings, fleets and routes. */
 export class StarmapView implements View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
@@ -35,11 +49,11 @@ export class StarmapView implements View {
   private autoRotate = true;
   private flight: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
   private readonly tmp = new THREE.Vector3();
+  private readonly fleetGroup = new THREE.Group();
+  private fleetSprites: THREE.Sprite[] = [];
+  private readonly routeLines = new THREE.Group();
 
-  constructor(
-    private readonly galaxy: Galaxy,
-    homes: readonly HomeMarker[],
-  ) {
+  constructor(private readonly galaxy: Galaxy) {
     this.scene.background = new THREE.Color(0x03040a);
     this.scene.add(makeStarfield(200));
 
@@ -48,7 +62,6 @@ export class StarmapView implements View {
 
     const hitGeom = new THREE.SphereGeometry(0.45, 8, 6);
     const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-    const homeBySystem = new Map(homes.map((h) => [h.systemId, h.color]));
 
     for (const system of galaxy.systems) {
       const color = STAR_COLORS[system.starClass];
@@ -84,20 +97,8 @@ export class StarmapView implements View {
       labelObj.center.set(0.5, 0);
 
       group.add(core, glow, hit, labelObj);
-
-      const homeColor = homeBySystem.get(system.id);
-      if (homeColor !== undefined) {
-        const ring = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: ringTexture(), color: homeColor, depthWrite: false, transparent: true }),
-        );
-        ring.scale.setScalar(0.62);
-        group.add(ring);
-        label.style.color = `#${homeColor.toString(16).padStart(6, "0")}`;
-        label.classList.add("home");
-      }
-
       this.scene.add(group);
-      this.stars.push({ group, glow, label, baseGlow });
+      this.stars.push({ group, glow, label, baseGlow, ring: null });
     }
 
     this.scene.add(
@@ -117,7 +118,87 @@ export class StarmapView implements View {
       new THREE.SpriteMaterial({ map: ringTexture(), color: 0xffffff, depthWrite: false, transparent: true }),
     );
     this.selectionRing.visible = false;
-    this.scene.add(this.selectionRing);
+    this.scene.add(this.selectionRing, this.fleetGroup, this.routeLines);
+  }
+
+  /** Ring and tint the systems where empires have colonies. */
+  setOwners(owners: ReadonlyMap<SystemId, number>): void {
+    for (const [id, star] of this.stars.entries()) {
+      const color = owners.get(id);
+      if (color === undefined) {
+        if (star.ring) {
+          star.ring.removeFromParent();
+          star.ring.material.dispose();
+          star.ring = null;
+        }
+        star.label.style.color = "";
+        star.label.classList.remove("home");
+        continue;
+      }
+      if (!star.ring) {
+        star.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTexture(), depthWrite: false, transparent: true }));
+        star.ring.scale.setScalar(0.62);
+        star.group.add(star.ring);
+      }
+      star.ring.material.color.set(color);
+      star.label.style.color = `#${color.toString(16).padStart(6, "0")}`;
+      star.label.classList.add("home");
+    }
+  }
+
+  /** Dim the names of systems the player hasn't explored. */
+  setExplored(explored: ReadonlySet<SystemId>): void {
+    for (const [id, star] of this.stars.entries()) star.label.classList.toggle("unexplored", !explored.has(id));
+  }
+
+  setFleets(markers: readonly FleetMarker[]): void {
+    for (const s of this.fleetSprites) {
+      s.material.dispose();
+      s.removeFromParent();
+    }
+    this.fleetSprites = [];
+    // Fleets at the same spot stack upwards.
+    const stacks = new Map<string, number>();
+    for (const m of markers) {
+      const key = m.t > 0 && m.next !== null ? `${m.systemId}>${m.next}>${m.t.toFixed(2)}` : `${m.systemId}`;
+      const n = stacks.get(key) ?? 0;
+      stacks.set(key, n + 1);
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: fleetTexture(), color: m.color, depthWrite: false, depthTest: false, transparent: true }),
+      );
+      sprite.position.copy(this.pointOn(m)).add(this.tmp.set(0.24 + n * 0.17, 0.22, 0));
+      sprite.scale.setScalar(m.selected ? 0.26 : 0.19);
+      sprite.renderOrder = 5;
+      sprite.userData.fleetId = m.id;
+      sprite.userData.selected = m.selected;
+      this.fleetGroup.add(sprite);
+      this.fleetSprites.push(sprite);
+    }
+  }
+
+  /** Draw the selected fleet's route (solid) and a proposed one (dashed). */
+  setRoutes(active: RouteLine | null, preview: RouteLine | null): void {
+    for (const child of [...this.routeLines.children]) {
+      const line = child as THREE.Line;
+      line.geometry.dispose();
+      (line.material as THREE.Material).dispose();
+      line.removeFromParent();
+    }
+    const draw = (route: RouteLine, material: THREE.LineBasicMaterial | THREE.LineDashedMaterial) => {
+      if (route.systems.length === 0) return;
+      const pts = [this.pointOn(route.from), ...route.systems.map((s) => this.toScene(s))];
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), material);
+      line.computeLineDistances();
+      line.renderOrder = 4;
+      this.routeLines.add(line);
+    };
+    if (active) draw(active, new THREE.LineBasicMaterial({ color: ROUTE_COLOR, transparent: true, opacity: 0.95, depthTest: false }));
+    if (preview) {
+      draw(
+        preview,
+        new THREE.LineDashedMaterial({ color: PREVIEW_COLOR, dashSize: 0.18, gapSize: 0.12, transparent: true, opacity: 0.9, depthTest: false }),
+      );
+    }
   }
 
   activate(dom: HTMLElement): void {
@@ -183,6 +264,7 @@ export class StarmapView implements View {
 
     const pulse = 1 + 0.08 * Math.sin(time * 4);
     this.selectionRing.scale.setScalar(0.9 * pulse);
+    for (const s of this.fleetSprites) if (s.userData.selected) s.scale.setScalar(0.26 * (1 + 0.12 * Math.sin(time * 5)));
 
     // Fade labels with distance so the far side of the cluster stays readable.
     const camDist = this.camera.position.distanceTo(this.controls?.target ?? this.tmp.set(0, 0, 0));
@@ -198,6 +280,8 @@ export class StarmapView implements View {
   }
 
   pick(raycaster: THREE.Raycaster): PickResult {
+    const fleet = raycaster.intersectObjects(this.fleetSprites, false)[0];
+    if (fleet) return { kind: "fleet", id: fleet.object.userData.fleetId as number };
     const hit = raycaster.intersectObjects(this.hitMeshes, false)[0];
     return hit ? { kind: "system", id: hit.object.userData.systemId as number } : null;
   }
@@ -205,6 +289,11 @@ export class StarmapView implements View {
   dispose(): void {
     this.deactivate();
     disposeScene(this.scene);
+  }
+
+  private pointOn(at: { systemId: SystemId; next: SystemId | null; t: number }): THREE.Vector3 {
+    const from = this.toScene(at.systemId);
+    return at.next === null || at.t <= 0 ? from : from.lerp(this.toScene(at.next), at.t);
   }
 
   private toScene(id: SystemId): THREE.Vector3 {

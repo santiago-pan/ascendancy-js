@@ -1,21 +1,36 @@
-import type { GameState, PlanetId, SystemId } from "@game/sim";
-import { useEffect, useRef } from "react";
+import type { FleetId, GameState, PlanetId, SystemId } from "@game/sim";
+import { useEffect, useMemo, useRef } from "react";
+import {
+  colorOf,
+  explored,
+  fleetPosition,
+  isExplored,
+  knownColonies,
+  knownFleets,
+  routeTo,
+  systemOwners,
+} from "../game/knowledge";
+import { PLAYER_ID } from "../game/player";
 import { GameRenderer } from "./GameRenderer";
-import { empireColor } from "./palette";
 import { StarmapView } from "./StarmapView";
 import { SystemView } from "./SystemView";
 
 export type Mode = { kind: "map" } | { kind: "system"; systemId: SystemId };
 
 interface Props {
+  /** The game as generated: the galaxy never changes, so the 3D scenes are built from this. */
+  world: GameState;
+  /** The game as the player sees it now: owners, fleets, exploration. */
   game: GameState;
   mode: Mode;
   selectedSystem: SystemId | null;
   selectedPlanet: PlanetId | null;
+  selectedFleet: FleetId | null;
   autoRotate: boolean;
   onSelectSystem(id: SystemId | null): void;
   onEnterSystem(id: SystemId): void;
   onSelectPlanet(id: PlanetId | null): void;
+  onSelectFleet(id: FleetId): void;
 }
 
 /**
@@ -39,8 +54,15 @@ export function Viewport(props: Props) {
       },
       onClick(result) {
         const p = latest.current;
-        if (p.mode.kind === "map") p.onSelectSystem(result?.kind === "system" ? result.id : null);
-        else p.onSelectPlanet(result?.kind === "planet" ? result.id : null);
+        if (p.mode.kind === "system") {
+          p.onSelectPlanet(result?.kind === "planet" ? result.id : null);
+        } else if (result?.kind === "fleet") {
+          const fleet = p.game.fleets.find((f) => f.id === result.id);
+          if (fleet?.empireId === PLAYER_ID) p.onSelectFleet(fleet.id);
+          else if (fleet) p.onSelectSystem(fleet.systemId);
+        } else {
+          p.onSelectSystem(result?.kind === "system" ? result.id : null);
+        }
       },
       onDoubleClick(result) {
         const p = latest.current;
@@ -54,51 +76,86 @@ export function Viewport(props: Props) {
     };
   }, []);
 
-  // One starmap per game.
-  const { game } = props;
+  // One starmap per generated cluster.
+  const { world, game } = props;
   useEffect(() => {
-    const homes = game.empires.map((e, i) => ({ systemId: e.homeSystemId, color: empireColor(i) }));
-    const view = new StarmapView(game.galaxy, homes);
+    const view = new StarmapView(world.galaxy);
     starmap.current = view;
     return () => {
       if (renderer.current) renderer.current.setView(null);
       view.dispose();
       starmap.current = null;
     };
-  }, [game]);
+  }, [world]);
 
-  // One system view per entered system.
+  // One system view per entered system, rebuilt when what the player knows about it changes.
   const systemId = props.mode.kind === "system" ? props.mode.systemId : null;
+  const systemKey = useMemo(() => {
+    if (systemId === null) return "";
+    const owners = knownColonies(game)
+      .filter((c) => game.galaxy.planets[c.planetId]!.systemId === systemId)
+      .map((c) => `${c.planetId}:${colorOf(game, c.empireId)}`);
+    return `${systemId}|${isExplored(game, systemId)}|${owners.join(",")}`;
+  }, [game, systemId]);
   useEffect(() => {
     if (systemId === null) return;
-    const homes = new Map(game.empires.map((e, i) => [e.homePlanetId, empireColor(i)]));
-    const view = new SystemView(game.galaxy, systemId, homes);
+    const g = latest.current.game;
+    const owners = new Map(
+      knownColonies(g)
+        .filter((c) => g.galaxy.planets[c.planetId]!.systemId === systemId)
+        .map((c) => [c.planetId, colorOf(g, c.empireId)]),
+    );
+    const view = new SystemView(world.galaxy, systemId, owners, isExplored(g, systemId));
     systemView.current = view;
+    renderer.current?.setView(view);
     return () => {
       if (renderer.current) renderer.current.setView(null);
       view.dispose();
       systemView.current = null;
     };
-  }, [game, systemId]);
+  }, [world, systemId, systemKey]);
 
-  // Show the right view and push selection state into it.
-  const { selectedSystem, selectedPlanet, autoRotate } = props;
+  // Show the right view and push state into it.
+  const { selectedSystem, selectedPlanet, selectedFleet, autoRotate } = props;
   useEffect(() => {
     renderer.current?.setView(systemId === null ? starmap.current : systemView.current);
-  }, [game, systemId]);
+  }, [world, systemId, systemKey]);
+
+  useEffect(() => {
+    starmap.current?.setOwners(systemOwners(game));
+    starmap.current?.setExplored(explored(game));
+  }, [world, game]);
+
+  useEffect(() => {
+    starmap.current?.setFleets(
+      knownFleets(game).map((f) => ({
+        id: f.id,
+        color: colorOf(game, f.empireId),
+        selected: f.id === selectedFleet,
+        ...fleetPosition(game, f),
+      })),
+    );
+    const fleet = selectedFleet === null ? undefined : game.fleets.find((f) => f.id === selectedFleet);
+    const active = fleet && fleet.route.length > 0 ? { from: fleetPosition(game, fleet), systems: fleet.route } : null;
+    const destination = fleet ? (fleet.route.at(-1) ?? fleet.systemId) : null;
+    const plan =
+      fleet && selectedSystem !== null && selectedSystem !== destination ? routeTo(game, fleet, selectedSystem) : null;
+    const preview = fleet && plan ? { from: fleetPosition(game, fleet), systems: plan.route } : null;
+    starmap.current?.setRoutes(active, preview);
+  }, [world, game, selectedFleet, selectedSystem]);
 
   useEffect(() => {
     starmap.current?.setSelected(selectedSystem);
-  }, [game, selectedSystem]);
+  }, [world, selectedSystem]);
 
   useEffect(() => {
-    // Hold the cluster still while a system is selected, so the panel and map agree.
-    starmap.current?.setAutoRotate(autoRotate && selectedSystem === null);
-  }, [game, systemId, autoRotate, selectedSystem]);
+    // Hold the cluster still while something is selected, so the panel and map agree.
+    starmap.current?.setAutoRotate(autoRotate && selectedSystem === null && selectedFleet === null);
+  }, [world, systemId, autoRotate, selectedSystem, selectedFleet]);
 
   useEffect(() => {
     systemView.current?.setSelected(selectedPlanet);
-  }, [game, systemId, selectedPlanet]);
+  }, [world, systemKey, selectedPlanet]);
 
   return <div className="viewport" ref={container} />;
 }

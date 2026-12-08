@@ -1,0 +1,192 @@
+import {
+  type Command,
+  type FleetId,
+  type GameState,
+  type SystemId,
+  canSettle,
+  designStats,
+  findColony,
+  fleetStats,
+  inTransit,
+  isStationary,
+} from "@game/sim";
+import { useEffect, useState } from "react";
+import { fleetEta, myFleets, player, routeTo, turnsText } from "../game/knowledge";
+import { PLANET_COLORS, hex } from "../render/palette";
+
+interface Props {
+  game: GameState;
+  fleetId: FleetId;
+  /** The selected star, as a possible destination. */
+  target: SystemId | null;
+  onCommand(command: Command): void;
+  onSelectFleet(id: FleetId | null): void;
+  onSelectSystem(id: SystemId | null): void;
+  onEnterSystem(id: SystemId): void;
+}
+
+export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, onSelectSystem, onEnterSystem }: Props) {
+  const me = player(game);
+  const fleet = game.fleets.find((f) => f.id === fleetId);
+  const [name, setName] = useState(fleet?.name ?? "");
+  useEffect(() => setName(fleet?.name ?? ""), [fleet?.name, fleetId]);
+
+  if (!fleet) {
+    return (
+      <aside className="side panel">
+        <button className="close" onClick={() => onSelectFleet(null)} aria-label="Close">
+          ×
+        </button>
+        <p className="muted">That fleet no longer exists.</p>
+      </aside>
+    );
+  }
+
+  const system = (id: SystemId) => game.galaxy.systems[id]!.name;
+  const stats = fleetStats(me, fleet);
+  const destination = fleet.route.at(-1) ?? fleet.systemId;
+  const eta = fleetEta(game, fleet);
+  const plan = target !== null && target !== destination ? routeTo(game, fleet, target) : null;
+  const stationary = isStationary(fleet);
+
+  // Ships grouped by design.
+  const groups = new Map<number, number[]>();
+  for (const s of fleet.ships) groups.set(s.design, [...(groups.get(s.design) ?? []), s.id]);
+
+  const settleable =
+    stationary && stats.colonizers.length > 0
+      ? game.galaxy.systems[fleet.systemId]!.planetIds.filter(
+          (pid) => canSettle(game.galaxy.planets[pid]!) && !findColony(game, pid),
+        )
+      : [];
+  const mergeable = myFleets(game).filter((f) => f.id !== fleet.id && f.systemId === fleet.systemId && isStationary(f));
+
+  const rename = () => {
+    const n = name.trim();
+    if (n && n !== fleet.name) onCommand({ type: "RenameFleet", fleetId: fleet.id, name: n });
+    else setName(fleet.name);
+  };
+
+  return (
+    <aside className="side panel fleet-panel">
+      <button className="close" onClick={() => onSelectFleet(null)} aria-label="Close">
+        ×
+      </button>
+      <input
+        className="fleet-name"
+        value={name}
+        maxLength={40}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={rename}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        aria-label="Fleet name"
+      />
+      <p className="fleet-status">
+        {fleet.colonize !== null ? (
+          <>Settling {game.galaxy.planets[fleet.colonize]!.name} when the turn ends</>
+        ) : fleet.route.length === 0 ? (
+          <>
+            Holding at{" "}
+            <button className="link" onClick={() => onSelectSystem(fleet.systemId)}>
+              {system(fleet.systemId)}
+            </button>
+          </>
+        ) : (
+          <>
+            {inTransit(fleet) ? `Between ${system(fleet.systemId)} and ${system(fleet.route[0]!)}` : `Leaving ${system(fleet.systemId)}`}
+            <br />
+            Bound for{" "}
+            <button className="link" onClick={() => onSelectSystem(destination)}>
+              {system(destination)}
+            </button>{" "}
+            <span className="muted">· {turnsText(eta)}</span>
+          </>
+        )}
+      </p>
+      <p className="muted small">
+        Speed {stats.speed} ly/turn{stats.attack > 0 ? ` · attack ${stats.attack}` : ""}
+        {stats.sensor > 0 ? ` · sensors ${stats.sensor} jump${stats.sensor > 1 ? "s" : ""}` : ""}
+      </p>
+
+      <h3>Ships</h3>
+      <ul className="ship-list">
+        {[...groups].map(([designId, ids]) => {
+          const design = me.designs.find((d) => d.id === designId)!;
+          const s = designStats(design);
+          return (
+            <li key={designId}>
+              <span>
+                {ids.length > 1 ? `${ids.length}× ` : ""}
+                {design.name}
+              </span>
+              <span className="muted small">
+                {s.speed} ly/t{s.attack ? ` · atk ${s.attack}` : ""}
+                {s.colonize ? " · colony pod" : ""}
+                {s.sensor ? " · scanner" : ""}
+              </span>
+              {stationary && fleet.ships.length > 1 && (
+                <button
+                  className="small-button"
+                  title="Move one of these into a new fleet"
+                  onClick={() => onCommand({ type: "SplitFleet", fleetId: fleet.id, ships: [ids[0]!] })}
+                >
+                  Detach
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h3>Orders</h3>
+      {plan ? (
+        <button className="primary" onClick={() => onCommand({ type: "MoveFleet", fleetId: fleet.id, to: target! })}>
+          Send to {system(target!)} · {turnsText(plan.turns)}
+          <span className="muted"> · {plan.route.length} jump{plan.route.length === 1 ? "" : "s"}</span>
+        </button>
+      ) : (
+        <p className="muted small">Click a star to plot a course.</p>
+      )}
+      {fleet.route.length > (inTransit(fleet) ? 1 : 0) && (
+        <button
+          onClick={() =>
+            onCommand({ type: "MoveFleet", fleetId: fleet.id, to: inTransit(fleet) ? fleet.route[0]! : fleet.systemId })
+          }
+        >
+          {inTransit(fleet) ? `Stop at ${system(fleet.route[0]!)}` : "Stay here"}
+        </button>
+      )}
+
+      {fleet.colonize !== null && (
+        <button onClick={() => onCommand({ type: "MoveFleet", fleetId: fleet.id, to: fleet.systemId })}>Cancel settling</button>
+      )}
+      {fleet.colonize === null && settleable.length > 0 && (
+        <div className="settle-options">
+          {settleable.map((pid) => {
+            const p = game.galaxy.planets[pid]!;
+            return (
+              <button key={pid} className="row" onClick={() => onCommand({ type: "Colonize", fleetId: fleet.id, planetId: pid })}>
+                <span className="planet-dot" style={{ background: hex(PLANET_COLORS[p.kind]) }} />
+                Settle {p.name} <span className="muted small">· {p.size} {p.kind}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {stats.colonizers.length > 0 && stationary && settleable.length === 0 && fleet.colonize === null && (
+        <p className="muted small">No free planet here to settle.</p>
+      )}
+
+      {stationary &&
+        mergeable.map((f) => (
+          <button key={f.id} onClick={() => onCommand({ type: "MergeFleets", fleetId: fleet.id, into: f.id })}>
+            Merge into {f.name}
+          </button>
+        ))}
+
+      <button className="secondary" onClick={() => onEnterSystem(fleet.systemId)}>
+        View {system(fleet.systemId)}
+      </button>
+    </aside>
+  );
+}

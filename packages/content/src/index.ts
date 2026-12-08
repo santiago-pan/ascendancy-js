@@ -2,6 +2,7 @@ import buildings from "./data/buildings.json";
 import colony from "./data/colony.json";
 import galaxy from "./data/galaxy.json";
 import parts from "./data/parts.json";
+import ships from "./data/ships.json";
 import surfaces from "./data/surfaces.json";
 import techs from "./data/techs.json";
 import terrain from "./data/terrain.json";
@@ -19,4 +20,4 @@ export function loadContent(raw: unknown): Content {
 }
 
 /** The game's content, validated once at load. Treat as read-only. */
-export const CONTENT: Content = loadContent({ galaxy, terrain, surfaces, buildings, colony, techs, parts });
+export const CONTENT: Content = loadContent({ galaxy, terrain, surfaces, buildings, colony, techs, parts, ships });

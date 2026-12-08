@@ -8,11 +8,15 @@ export interface Tile {
   building: BuildingId | null;
 }
 
-export interface QueueItem {
-  building: BuildingId;
-  /** Tile index the building will be placed on. */
-  tile: number;
-}
+/** Something a colony's industry is building: a building on a tile, or a ship at its shipyard. */
+export type QueueItem =
+  | {
+      kind: "building";
+      building: BuildingId;
+      /** Tile index the building will be placed on. */
+      tile: number;
+    }
+  | { kind: "ship"; design: number };
 
 /** A settled planet. One colony per planet, so the planet id is the colony's id. */
 export interface Colony {

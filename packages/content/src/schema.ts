@@ -152,13 +152,53 @@ export const TechSchema = z.object({
 });
 export type Tech = z.infer<typeof TechSchema>;
 
-/** Ship components. Stats arrive with ships in M5; for now they exist so techs can unlock them. */
-export const PartSchema = z.object({
+const partBase = {
   name: z.string().min(1),
-  category: z.enum(PART_CATEGORY_IDS),
   description: z.string(),
-});
+  /** Industry to build one, as part of a ship. */
+  cost: nonNegInt(),
+};
+
+export const SHIP_ABILITY_IDS = ["colonize", "sensor", "troops"] as const;
+export type ShipAbility = (typeof SHIP_ABILITY_IDS)[number];
+
+/** Ship components. A design is one hull plus up to `slots` other parts. */
+export const PartSchema = z.discriminatedUnion("category", [
+  z.object({
+    ...partBase,
+    category: z.literal("hull"),
+    /** How many other parts fit. */
+    slots: posInt(),
+    /** Ship speed is total drive thrust divided by mass. */
+    mass: posInt(),
+    /** Hit points before any armor. */
+    structure: posInt(),
+  }),
+  z.object({ ...partBase, category: z.literal("drive"), /** Lane distance per turn, per unit of hull mass. */ thrust: posInt() }),
+  z.object({ ...partBase, category: z.literal("weapon"), attack: posInt() }),
+  z.object({ ...partBase, category: z.literal("shield"), shield: posInt() }),
+  z.object({ ...partBase, category: z.literal("armor"), armor: posInt() }),
+  z.object({
+    ...partBase,
+    category: z.literal("special"),
+    ability: z.enum(SHIP_ABILITY_IDS),
+    /** Strength of the ability: sensor range in jumps, troops carried. */
+    amount: posInt(),
+  }),
+]);
 export type Part = z.infer<typeof PartSchema>;
+export type HullPart = Extract<Part, { category: "hull" }>;
+
+export const ShipRulesSchema = z.object({
+  /** Colonies need this building to build ships. */
+  shipyardBuilding: z.string(),
+  maxDesigns: posInt(),
+  /** Every empire starts with these designs... */
+  startingDesigns: z.array(z.object({ name: z.string().min(1), hull: z.string(), parts: z.array(z.string()) })).min(1),
+  /** ...and one ship of each of these (indexes into startingDesigns) at home. */
+  startingShips: z.array(nonNegInt()),
+});
+export type ShipRules = z.infer<typeof ShipRulesSchema>;
 
 export const ContentSchema = z.object({
   galaxy: GalaxyTablesSchema,
@@ -168,6 +208,7 @@ export const ContentSchema = z.object({
   colony: ColonyRulesSchema,
   techs: z.record(z.string(), TechSchema),
   parts: z.record(z.string(), PartSchema),
+  ships: ShipRulesSchema,
 });
 export type Content = z.infer<typeof ContentSchema>;
 
@@ -215,6 +256,7 @@ export function validateReferences(c: Content): string[] {
   if (!c.surfaces.terrainByKind.terran) problems.push("surfaces.terrainByKind: homeworlds are terran, so terran needs a surface");
 
   problems.push(...validateTechs(c));
+  problems.push(...validateShips(c));
   return problems;
 }
 
@@ -272,5 +314,31 @@ function validateTechs(c: Content): string[] {
   };
   for (const id of techIds) visit(id, []);
 
+  return problems;
+}
+
+function validateShips(c: Content): string[] {
+  const problems: string[] = [];
+  const rules = c.ships;
+  if (!c.buildings[rules.shipyardBuilding]) problems.push(`ships.shipyardBuilding: unknown building "${rules.shipyardBuilding}"`);
+  if (!Object.values(c.parts).some((p) => p.category === "hull")) problems.push("parts: there must be at least one hull");
+
+  const unlocked = new Set(Object.values(c.techs).flatMap((t) => t.unlocks.parts));
+  rules.startingDesigns.forEach((d, i) => {
+    const where = `ships.startingDesigns[${i}]`;
+    const hull = c.parts[d.hull];
+    if (!hull || hull.category !== "hull") problems.push(`${where}: "${d.hull}" is not a hull`);
+    else if (d.parts.length > hull.slots) problems.push(`${where}: ${d.parts.length} parts on a ${hull.slots}-slot hull`);
+    for (const p of [d.hull, ...d.parts]) {
+      const part = c.parts[p];
+      if (!part) problems.push(`${where}: unknown part "${p}"`);
+      else if (p !== d.hull && part.category === "hull") problems.push(`${where}: "${p}" is a hull, not a component`);
+      if (unlocked.has(p)) problems.push(`${where}: "${p}" needs a tech, so it can't be in a starting design`);
+    }
+  });
+  rules.startingShips.forEach((n, i) => {
+    if (n >= rules.startingDesigns.length) problems.push(`ships.startingShips[${i}]: no starting design ${n}`);
+  });
+  if (rules.startingDesigns.length > rules.maxDesigns) problems.push("ships: more starting designs than maxDesigns");
   return problems;
 }

@@ -1,14 +1,19 @@
-import type { GameState, PlanetId, SystemId } from "@game/sim";
+import type { FleetId, GameState, PlanetId, SystemId } from "@game/sim";
+import { fleetEta, myFleets } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
 import { empireColor, hex } from "../render/palette";
 
 interface Props {
   game: GameState;
+  selectedFleet: FleetId | null;
   onSelectSystem(id: SystemId): void;
+  onSelectFleet(id: FleetId): void;
   onOpenColony(id: PlanetId): void;
 }
 
-export function EmpireLegend({ game, onSelectSystem, onOpenColony }: Props) {
+export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFleet, onOpenColony }: Props) {
+  const fleets = myFleets(game);
+  const system = (id: SystemId) => game.galaxy.systems[id]!.name;
   return (
     <aside className="legend panel">
       <h3>Empires</h3>
@@ -18,7 +23,7 @@ export function EmpireLegend({ game, onSelectSystem, onOpenColony }: Props) {
             <button className="link" onClick={() => onSelectSystem(e.homeSystemId)}>
               <span className="swatch" style={{ background: hex(empireColor(i)) }} />
               {e.name}
-              <span className="muted"> · {game.galaxy.systems[e.homeSystemId]!.name}</span>
+              {e.id === PLAYER_ID && <span className="muted"> · {system(e.homeSystemId)}</span>}
             </button>
             {e.id === PLAYER_ID && (
               <button className="link manage" onClick={() => onOpenColony(e.homePlanetId)}>
@@ -28,8 +33,30 @@ export function EmpireLegend({ game, onSelectSystem, onOpenColony }: Props) {
           </li>
         ))}
       </ul>
+
+      <h3>Your fleets</h3>
+      {fleets.length === 0 ? (
+        <p className="muted small">None. Build ships at a colony with a shipyard.</p>
+      ) : (
+        <ul className="fleet-list">
+          {fleets.map((f) => (
+            <li key={f.id}>
+              <button className={`row ${f.id === selectedFleet ? "active" : ""}`} onClick={() => onSelectFleet(f.id)}>
+                <span>{f.name}</span>
+                <span className="muted small">
+                  {f.colonize !== null
+                    ? "settling"
+                    : f.route.length === 0
+                      ? system(f.systemId)
+                      : `→ ${system(f.route.at(-1)!)} · ${fleetEta(game, f)}t`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="muted small">
-        {game.galaxy.systems.length} stars · {game.galaxy.lanes.length} lanes · {game.galaxy.planets.length} planets
+        {game.empires.find((e) => e.id === PLAYER_ID)!.explored.length} of {game.galaxy.systems.length} stars explored
       </p>
     </aside>
   );

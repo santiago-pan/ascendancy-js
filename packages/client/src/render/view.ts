@@ -1,6 +1,10 @@
 import type * as THREE from "three";
 
-export type PickResult = { kind: "system"; id: number } | { kind: "planet"; id: number } | null;
+export type PickResult =
+  | { kind: "system"; id: number }
+  | { kind: "planet"; id: number }
+  | { kind: "fleet"; id: number }
+  | null;
 
 /** One 3D screen (the cluster map, a system). GameRenderer shows one at a time. */
 export interface View {

@@ -1,5 +1,6 @@
-import { type GameState, type Planet, findColony } from "@game/sim";
-import { PLANET_COLORS, STAR_CLASS_LABEL, STAR_COLORS, ZONE_LABEL, capitalize, empireColor, hex } from "../render/palette";
+import type { GameState, Planet } from "@game/sim";
+import { colorOf, knownColony } from "../game/knowledge";
+import { PLANET_COLORS, STAR_CLASS_LABEL, STAR_COLORS, ZONE_LABEL, capitalize, hex } from "../render/palette";
 
 export function StarBadge({ starClass }: { starClass: keyof typeof STAR_COLORS }) {
   return (
@@ -10,15 +11,16 @@ export function StarBadge({ starClass }: { starClass: keyof typeof STAR_COLORS }
   );
 }
 
-/** The empire whose homeworld this planet is, if any. */
-export function homeOwner(game: GameState, planetId: number) {
-  const i = game.empires.findIndex((e) => e.homePlanetId === planetId);
-  return i === -1 ? null : { empire: game.empires[i]!, color: empireColor(i) };
+/** Who has settled this planet, as far as the player knows. */
+export function planetOwner(game: GameState, planetId: number) {
+  const colony = knownColony(game, planetId);
+  if (!colony) return null;
+  const empire = game.empires.find((e) => e.id === colony.empireId)!;
+  return { empire, colony, color: colorOf(game, empire.id), home: empire.homePlanetId === planetId };
 }
 
 export function PlanetRow({ game, planet }: { game: GameState; planet: Planet }) {
-  const owner = homeOwner(game, planet.id);
-  const colony = findColony(game, planet.id);
+  const owner = planetOwner(game, planet.id);
   return (
     <>
       <span className="planet-dot" style={{ background: hex(PLANET_COLORS[planet.kind]) }} />
@@ -28,7 +30,7 @@ export function PlanetRow({ game, planet }: { game: GameState; planet: Planet })
       </span>
       {owner && (
         <span className="home-tag" style={{ borderColor: hex(owner.color), color: hex(owner.color) }}>
-          Home{colony ? ` · ${colony.population} pop` : ""}
+          {owner.home ? "Home" : "Colony"} · {owner.colony.population} pop
         </span>
       )}
     </>

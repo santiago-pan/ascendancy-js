@@ -9,9 +9,10 @@ interface Props {
   onUndo(): void;
   onEndTurn(): void;
   onOpenResearch(): void;
+  onOpenDesigner(): void;
 }
 
-export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch }: Props) {
+export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch, onOpenDesigner }: Props) {
   const me = game.empires.find((e) => e.id === PLAYER_ID)!;
   const head = me.research.queue[0];
   const eta = head ? researchEtas(game, PLAYER_ID)[0]! : null;
@@ -30,6 +31,9 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch 
         ) : (
           <span className="pick">choose a tech ({me.stockpile.research} banked)</span>
         )}
+      </button>
+      <button onClick={onOpenDesigner} title="Design ships (D)">
+        Ships
       </button>
       <div className="stock" title="Influence stockpile (spent on diplomacy in M8)">
         <span style={{ color: RESOURCE_STYLE.influence.color }}>Influence</span> {me.stockpile.influence}

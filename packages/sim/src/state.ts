@@ -1,3 +1,4 @@
+import { CONTENT } from "@game/content";
 import { foundColony } from "./colony/found";
 import type { Colony } from "./colony/types";
 import { generateGalaxy, placeHomes } from "./galaxy/generate";
@@ -6,6 +7,9 @@ import type { Galaxy, GalaxySize, PlanetId, SystemId } from "./galaxy/types";
 import { Rng, type RngState } from "./rng";
 import { type EmpireModifiers, modifiersFor } from "./tech/modifiers";
 import type { ResearchState } from "./tech/research";
+import { explore } from "./ships/explore";
+import { spawnFleet } from "./ships/fleet";
+import type { Fleet, ShipDesign } from "./ships/types";
 
 export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
 
@@ -19,7 +23,7 @@ export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
  * history.
  */
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 export type EmpireId = string;
 
@@ -38,6 +42,11 @@ export interface Empire {
   /** Research points not yet spent; the research queue draws on this. */
   stockpile: EmpireStock;
   research: ResearchState;
+  designs: ShipDesign[];
+  /** Systems whose planets this empire has seen. Sorted. */
+  explored: SystemId[];
+  /** Counts fleets formed, for naming them. */
+  fleetSerial: number;
   eliminated: boolean;
   homeSystemId: SystemId;
   homePlanetId: PlanetId;
@@ -54,6 +63,10 @@ export interface GameState {
   empires: Empire[];
   /** Sorted by planetId. */
   colonies: Colony[];
+  /** Sorted by id. */
+  fleets: Fleet[];
+  /** The next id for a design, fleet or ship. Ids are unique across the game. */
+  nextId: number;
 }
 
 export interface EmpireSetup {
@@ -92,6 +105,9 @@ export function createGame(setup: GameSetup): GameState {
     name: e.name,
     stockpile: { research: 0, influence: 0 },
     research: { known: [], queue: [] },
+    designs: [],
+    explored: [],
+    fleetSerial: 0,
     eliminated: false,
     homeSystemId: homes[i]!.systemId,
     homePlanetId: homes[i]!.planetId,
@@ -101,7 +117,7 @@ export function createGame(setup: GameSetup): GameState {
     .map((e) => foundColony(setup.seed, galaxy.planets[e.homePlanetId]!, e.id, true))
     .sort((a, b) => a.planetId - b.planetId);
 
-  return {
+  const state: GameState = {
     version: STATE_VERSION,
     seed: setup.seed,
     turn: 1,
@@ -109,7 +125,20 @@ export function createGame(setup: GameSetup): GameState {
     galaxy,
     empires,
     colonies,
+    fleets: [],
+    nextId: 1,
   };
+
+  // Starting designs and ships, and the home system explored.
+  const { startingDesigns, startingShips } = CONTENT.ships;
+  for (const empire of empires) {
+    for (const d of startingDesigns) {
+      empire.designs.push({ id: state.nextId++, name: d.name, hull: d.hull, parts: [...d.parts] });
+    }
+    for (const index of startingShips) spawnFleet(state, empire, empire.homeSystemId, [empire.designs[index]!.id]);
+    explore(empire, [empire.homeSystemId]);
+  }
+  return state;
 }
 
 /** Locale-independent string comparison, for deterministic sorting. */

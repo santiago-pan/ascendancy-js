@@ -1,5 +1,20 @@
-import { type BuildingId, CONTENT, type TechId } from "@game/content";
-import type { PlanetId } from "./galaxy/types";
+import { type BuildingId, CONTENT, type PartId, type TechId } from "@game/content";
+import { hasShipyard } from "./colony/phases";
+import { canSettle } from "./colony/surface";
+import type { PlanetId, SystemId } from "./galaxy/types";
+import { designProblem } from "./ships/design";
+import {
+  fleetName,
+  fleetStats,
+  findDesign,
+  findFleet,
+  inTransit,
+  isStationary,
+  nextId,
+  planRoute,
+  removeFleet,
+} from "./ships/fleet";
+import type { DesignId, Fleet, FleetId, ShipId } from "./ships/types";
 import { type EmpireId, type GameState, empireModifiers, findColony, findEmpire } from "./state";
 import { isTerrainBuildable } from "./tech/modifiers";
 import { BUILDING_UNLOCKED_BY, buildingAvailable, dequeue, enqueueBack, enqueueFront } from "./tech/research";
@@ -19,7 +34,14 @@ export type Command =
   | CancelQueued
   | Demolish
   | QueueResearch
-  | DequeueResearch;
+  | DequeueResearch
+  | DesignShip
+  | QueueShip
+  | MoveFleet
+  | Colonize
+  | MergeFleets
+  | SplitFleet
+  | RenameFleet;
 
 export interface RenameEmpire {
   type: "RenameEmpire";
@@ -68,6 +90,55 @@ export interface DequeueResearch {
   tech: TechId;
 }
 
+/** Save a new ship design. */
+export interface DesignShip {
+  type: "DesignShip";
+  name: string;
+  hull: PartId;
+  parts: PartId[];
+}
+
+/** Add a ship to a colony's construction queue. The colony needs a shipyard. */
+export interface QueueShip {
+  type: "QueueShip";
+  planetId: PlanetId;
+  design: DesignId;
+}
+
+/** Send a fleet to a system by the shortest lane route. Sending it where it already is stops it. */
+export interface MoveFleet {
+  type: "MoveFleet";
+  fleetId: FleetId;
+  to: SystemId;
+}
+
+/** Settle a planet in the fleet's system with one of its colony ships, when the turn resolves. */
+export interface Colonize {
+  type: "Colonize";
+  fleetId: FleetId;
+  planetId: PlanetId;
+}
+
+/** Move every ship of one fleet into another at the same system. */
+export interface MergeFleets {
+  type: "MergeFleets";
+  fleetId: FleetId;
+  into: FleetId;
+}
+
+/** Move some ships out of a fleet into a new one. */
+export interface SplitFleet {
+  type: "SplitFleet";
+  fleetId: FleetId;
+  ships: ShipId[];
+}
+
+export interface RenameFleet {
+  type: "RenameFleet";
+  fleetId: FleetId;
+  name: string;
+}
+
 /** One empire's orders for one turn. */
 export interface CommandBatch {
   empireId: EmpireId;
@@ -109,7 +180,9 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (!tile) return fail("no such tile");
       if (!isTerrainBuildable(tile.terrain, empireModifiers(empire))) return fail("this terrain can't be built on");
       if (tile.building !== null) return fail("tile already has a building");
-      if (colony.queue.some((q) => q.tile === command.tile)) return fail("tile already has something queued");
+      if (colony.queue.some((q) => q.kind === "building" && q.tile === command.tile)) {
+        return fail("tile already has something queued");
+      }
       if (colony.queue.length >= MAX_QUEUE_LENGTH) return fail(`queue is full (${MAX_QUEUE_LENGTH})`);
       return ok;
     }
@@ -140,6 +213,68 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
     case "DequeueResearch":
       if (!empire.research.queue.includes(command.tech)) return fail("not in the research queue");
       return ok;
+    case "DesignShip": {
+      if (empire.designs.length >= CONTENT.ships.maxDesigns) return fail(`at most ${CONTENT.ships.maxDesigns} designs`);
+      if (!Array.isArray(command.parts)) return fail("bad parts list");
+      const problem = designProblem(command.name, command.hull, command.parts, empire.research.known);
+      if (problem) return fail(problem);
+      if (empire.designs.some((d) => d.name === command.name.trim())) return fail("a design with that name exists");
+      return ok;
+    }
+    case "QueueShip": {
+      const colony = findColony(state, command.planetId);
+      if (!colony || colony.empireId !== empireId) return fail("not your colony");
+      if (!findDesign(empire, command.design)) return fail("no such design");
+      if (!hasShipyard(colony)) return fail("this colony has no shipyard");
+      if (colony.queue.length >= MAX_QUEUE_LENGTH) return fail(`queue is full (${MAX_QUEUE_LENGTH})`);
+      return ok;
+    }
+    case "MoveFleet": {
+      const fleet = ownFleet(state, empireId, command.fleetId);
+      if (!fleet) return fail("not your fleet");
+      if (!Number.isInteger(command.to) || !state.galaxy.systems[command.to]) return fail("no such system");
+      const stop = command.to === fleet.systemId && !inTransit(fleet);
+      if (!stop && fleetStats(empire, fleet).speed <= 0) return fail("the fleet has no drive");
+      if (planRoute(state, fleet, command.to) === null) return fail("no route there");
+      return ok;
+    }
+    case "Colonize": {
+      const fleet = ownFleet(state, empireId, command.fleetId);
+      if (!fleet) return fail("not your fleet");
+      if (!isStationary(fleet)) return fail("the fleet is on the move");
+      if (fleetStats(empire, fleet).colonizers.length === 0) return fail("no colony ship in this fleet");
+      const planet = Number.isInteger(command.planetId) ? state.galaxy.planets[command.planetId] : undefined;
+      if (!planet || planet.systemId !== fleet.systemId) return fail("the planet isn't in this system");
+      if (findColony(state, planet.id)) return fail("the planet is already settled");
+      if (!canSettle(planet)) return fail("the planet can't be settled");
+      return ok;
+    }
+    case "MergeFleets": {
+      const fleet = ownFleet(state, empireId, command.fleetId);
+      const into = ownFleet(state, empireId, command.into);
+      if (!fleet || !into) return fail("not your fleet");
+      if (fleet === into) return fail("a fleet can't merge with itself");
+      if (!isStationary(fleet) || !isStationary(into)) return fail("both fleets must be holding position");
+      if (fleet.systemId !== into.systemId) return fail("the fleets are in different systems");
+      return ok;
+    }
+    case "SplitFleet": {
+      const fleet = ownFleet(state, empireId, command.fleetId);
+      if (!fleet) return fail("not your fleet");
+      if (!isStationary(fleet)) return fail("the fleet must be holding position");
+      if (!Array.isArray(command.ships) || command.ships.length === 0) return fail("no ships chosen");
+      if (new Set(command.ships).size !== command.ships.length) return fail("a ship is listed twice");
+      if (!command.ships.every((id) => fleet.ships.some((s) => s.id === id))) return fail("a ship isn't in this fleet");
+      if (command.ships.length === fleet.ships.length) return fail("can't split off every ship");
+      return ok;
+    }
+    case "RenameFleet": {
+      if (!ownFleet(state, empireId, command.fleetId)) return fail("not your fleet");
+      const name = command.name.trim();
+      if (name.length === 0) return fail("name must not be empty");
+      if (name.length > MAX_NAME_LENGTH) return fail(`name longer than ${MAX_NAME_LENGTH} characters`);
+      return ok;
+    }
     default:
       return assertNever(command);
   }
@@ -158,7 +293,7 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
       empire.eliminated = true;
       return;
     case "QueueBuilding":
-      findColony(draft, command.planetId)!.queue.push({ building: command.building, tile: command.tile });
+      findColony(draft, command.planetId)!.queue.push({ kind: "building", building: command.building, tile: command.tile });
       return;
     case "CancelQueued":
       findColony(draft, command.planetId)!.queue.splice(command.index, 1);
@@ -173,9 +308,61 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
     case "DequeueResearch":
       dequeue(empire.research, command.tech);
       return;
+    case "DesignShip":
+      empire.designs.push({ id: nextId(draft), name: command.name.trim(), hull: command.hull, parts: [...command.parts] });
+      return;
+    case "QueueShip":
+      findColony(draft, command.planetId)!.queue.push({ kind: "ship", design: command.design });
+      return;
+    case "MoveFleet": {
+      const fleet = findFleet(draft, command.fleetId)!;
+      fleet.route = planRoute(draft, fleet, command.to)!;
+      fleet.colonize = null;
+      return;
+    }
+    case "Colonize": {
+      const fleet = findFleet(draft, command.fleetId)!;
+      fleet.colonize = command.planetId;
+      return;
+    }
+    case "MergeFleets": {
+      const fleet = findFleet(draft, command.fleetId)!;
+      const into = findFleet(draft, command.into)!;
+      into.ships = [...into.ships, ...fleet.ships].sort((a, b) => a.id - b.id);
+      if (into.colonize === null) into.colonize = fleet.colonize;
+      removeFleet(draft, fleet.id);
+      return;
+    }
+    case "SplitFleet": {
+      const fleet = findFleet(draft, command.fleetId)!;
+      const moving = new Set(command.ships);
+      const ships = fleet.ships.filter((s) => moving.has(s.id));
+      fleet.ships = fleet.ships.filter((s) => !moving.has(s.id));
+      fleet.colonize = null;
+      const split: Fleet = {
+        id: nextId(draft),
+        empireId,
+        name: fleetName(empire, ships[0]!.design),
+        systemId: fleet.systemId,
+        route: [],
+        progress: 0,
+        colonize: null,
+        ships,
+      };
+      draft.fleets.push(split);
+      return;
+    }
+    case "RenameFleet":
+      findFleet(draft, command.fleetId)!.name = command.name.trim();
+      return;
     default:
       assertNever(command);
   }
+}
+
+function ownFleet(state: GameState, empireId: EmpireId, id: FleetId): Fleet | undefined {
+  const fleet = Number.isInteger(id) ? findFleet(state, id) : undefined;
+  return fleet?.empireId === empireId ? fleet : undefined;
 }
 
 function assertNever(x: never): never {

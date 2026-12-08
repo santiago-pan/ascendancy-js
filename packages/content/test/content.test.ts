@@ -82,3 +82,35 @@ describe("tech web", () => {
     expect(() => loadContent(bad)).toThrow(/already buildable/);
   });
 });
+
+describe("ships", () => {
+  it("gives every part category stats and has hulls with slots", () => {
+    const hulls = Object.values(CONTENT.parts).filter((p) => p.category === "hull");
+    expect(hulls.length).toBeGreaterThan(0);
+    for (const h of hulls) expect(h.category === "hull" && h.slots > 0).toBe(true);
+  });
+
+  it("rejects a part without its stats", () => {
+    const c = clone();
+    delete c.parts.ion_drive.thrust;
+    expect(() => loadContent(c)).toThrow(/thrust/);
+  });
+
+  it("rejects starting designs that don't fit or need research", () => {
+    const c = clone();
+    c.ships.startingDesigns[0].parts = ["ion_drive", "ion_drive", "ion_drive", "ion_drive"];
+    expect(() => loadContent(c)).toThrow(/4 parts on a 3-slot hull/);
+    const d = clone();
+    d.ships.startingDesigns[0].parts = ["fusion_drive"];
+    expect(() => loadContent(d)).toThrow(/needs a tech/);
+    const e = clone();
+    e.ships.startingShips = [99];
+    expect(() => loadContent(e)).toThrow(/no starting design 99/);
+  });
+
+  it("rejects an unknown shipyard building", () => {
+    const c = clone();
+    c.ships.shipyardBuilding = "dock";
+    expect(() => loadContent(c)).toThrow(/shipyardBuilding/);
+  });
+});

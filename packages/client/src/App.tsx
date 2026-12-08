@@ -1,5 +1,6 @@
 import {
   type Command,
+  type FleetId,
   type GameState,
   type PlanetId,
   type SystemId,
@@ -15,6 +16,8 @@ import { type Mode, Viewport } from "./render/Viewport";
 import { ColonyScreen } from "./ui/colony/ColonyScreen";
 import { EmpireLegend } from "./ui/EmpireLegend";
 import { EventLog } from "./ui/EventLog";
+import { FleetPanel } from "./ui/FleetPanel";
+import { ShipDesigner } from "./ui/ships/ShipDesigner";
 import { SystemHeader, SystemInterior } from "./ui/SystemInterior";
 import { SystemPanel } from "./ui/SystemPanel";
 import { TechScreen } from "./ui/tech/TechScreen";
@@ -41,7 +44,9 @@ export function App() {
   const [selectedSystem, setSelectedSystem] = useState<SystemId | null>(null);
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetId | null>(null);
   const [colonyPlanet, setColonyPlanet] = useState<PlanetId | null>(null);
+  const [selectedFleet, setSelectedFleet] = useState<FleetId | null>(null);
   const [techOpen, setTechOpen] = useState(false);
+  const [designerOpen, setDesignerOpen] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
 
   // A new cluster resets everything and is written to the URL so it can be shared or reloaded.
@@ -54,8 +59,33 @@ export function App() {
     setSelectedSystem(null);
     setSelectedPlanet(null);
     setColonyPlanet(null);
+    setSelectedFleet(null);
     setTechOpen(false);
+    setDesignerOpen(false);
   }, [config, world]);
+
+  // A fleet that's gone (settled, merged away) can't stay selected.
+  useEffect(() => {
+    if (selectedFleet !== null && !view.fleets.some((f) => f.id === selectedFleet)) setSelectedFleet(null);
+  }, [view, selectedFleet]);
+
+  const selectFleet = useCallback((id: FleetId | null) => {
+    setSelectedFleet(id);
+    if (id !== null) {
+      // A newly selected fleet starts without a destination in mind.
+      setSelectedSystem(null);
+      setMode({ kind: "map" });
+      setSelectedPlanet(null);
+      setColonyPlanet(null);
+      setTechOpen(false);
+      setDesignerOpen(false);
+    }
+  }, []);
+
+  const openOverlay = useCallback((which: "tech" | "designer" | null) => {
+    setTechOpen(which === "tech");
+    setDesignerOpen(which === "designer");
+  }, []);
 
   const enterSystem = useCallback((id: SystemId, planet: PlanetId | null = null) => {
     setSelectedSystem(id);
@@ -73,6 +103,7 @@ export function App() {
       const systemId = game.galaxy.planets[planetId]!.systemId;
       enterSystem(systemId, planetId);
       setTechOpen(false);
+      setDesignerOpen(false);
       setColonyPlanet(planetId);
     },
     [game, enterSystem],
@@ -90,48 +121,84 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.target instanceof HTMLTextAreaElement) return;
+      const overlay = techOpen || designerOpen;
       if (e.key === "Escape") {
-        if (techOpen) setTechOpen(false);
+        if (overlay) openOverlay(null);
         else if (colonyPlanet !== null) setColonyPlanet(null);
         else if (mode.kind === "system") backToMap();
+        else if (selectedFleet !== null) setSelectedFleet(null);
         else setSelectedSystem(null);
-      } else if (e.key === "Enter" && mode.kind === "map" && selectedSystem !== null && colonyPlanet === null && !techOpen) {
+      } else if (e.key === "Enter" && mode.kind === "map" && selectedSystem !== null && colonyPlanet === null && !overlay) {
         enterSystem(selectedSystem);
       } else if (e.key === "r" || e.key === "R") {
-        setTechOpen((open) => !open);
+        openOverlay(techOpen ? null : "tech");
+      } else if (e.key === "d" || e.key === "D") {
+        openOverlay(designerOpen ? null : "designer");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, colonyPlanet, techOpen, enterSystem, backToMap]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, enterSystem, backToMap, openOverlay]);
+
+  const overlayOpen = techOpen || designerOpen;
 
   return (
     <div className="app">
       <Viewport
-        game={world}
+        world={world}
+        game={view}
         mode={mode}
         selectedSystem={selectedSystem}
         selectedPlanet={selectedPlanet}
+        selectedFleet={selectedFleet}
         autoRotate={autoRotate}
         onSelectSystem={setSelectedSystem}
         onEnterSystem={enterSystem}
         onSelectPlanet={setSelectedPlanet}
+        onSelectFleet={selectFleet}
       />
 
       {mode.kind === "map" ? (
         <>
           <TopBar config={config} onConfig={setConfig} autoRotate={autoRotate} onAutoRotate={setAutoRotate} />
-          <EmpireLegend game={view} onSelectSystem={setSelectedSystem} onOpenColony={openColony} />
-          {selectedSystem !== null && (
-            <SystemPanel
+          <EmpireLegend
+            game={view}
+            selectedFleet={selectedFleet}
+            onSelectSystem={setSelectedSystem}
+            onSelectFleet={selectFleet}
+            onOpenColony={openColony}
+          />
+          {selectedFleet !== null ? (
+            <FleetPanel
               game={view}
-              systemId={selectedSystem}
+              fleetId={selectedFleet}
+              target={selectedSystem}
+              onCommand={issue}
+              onSelectFleet={selectFleet}
               onSelectSystem={setSelectedSystem}
-              onEnter={enterSystem}
-              onClose={() => setSelectedSystem(null)}
+              onEnterSystem={(id) => {
+                setSelectedFleet(null);
+                enterSystem(id);
+              }}
             />
+          ) : (
+            selectedSystem !== null && (
+              <SystemPanel
+                game={view}
+                systemId={selectedSystem}
+                onSelectSystem={setSelectedSystem}
+                onEnter={enterSystem}
+                onSelectFleet={selectFleet}
+                onClose={() => setSelectedSystem(null)}
+              />
+            )
           )}
-          <div className="hint">Drag to rotate · Scroll to zoom · Right-drag to pan · Double-click a star to enter</div>
+          <div className="hint">
+            {selectedFleet !== null
+              ? "Click a star to plot a course · Esc to deselect the fleet"
+              : "Drag to rotate · Scroll to zoom · Right-drag to pan · Double-click a star to enter"}
+          </div>
         </>
       ) : (
         <>
@@ -142,24 +209,31 @@ export function App() {
             selectedPlanet={selectedPlanet}
             onSelectPlanet={setSelectedPlanet}
             onOpenColony={setColonyPlanet}
+            onCommand={issue}
           />
           <div className="hint">Drag to rotate · Scroll to zoom · Click a planet for details · Esc to return</div>
         </>
       )}
 
       {techOpen && <TechScreen game={view} onCommand={issue} onClose={() => setTechOpen(false)} />}
+      {designerOpen && <ShipDesigner game={view} onCommand={issue} onClose={() => setDesignerOpen(false)} />}
 
-      {colonyPlanet !== null && !techOpen && (
+      {colonyPlanet !== null && !overlayOpen && (
         <ColonyScreen game={view} planetId={colonyPlanet} onCommand={issue} onClose={() => setColonyPlanet(null)} />
       )}
 
-      {report && colonyPlanet === null && !techOpen && (
+      {report && colonyPlanet === null && !overlayOpen && (
         <EventLog
           game={view}
           turn={report.turn}
           events={report.events}
           onOpenColony={openColony}
-          onOpenResearch={() => setTechOpen(true)}
+          onOpenResearch={() => openOverlay("tech")}
+          onSelectFleet={selectFleet}
+          onSelectSystem={(id) => {
+            backToMap();
+            setSelectedSystem(id);
+          }}
           onClose={() => setReport(null)}
         />
       )}
@@ -169,7 +243,8 @@ export function App() {
         pendingCount={pending.length}
         onUndo={() => setPending((p) => p.slice(0, -1))}
         onEndTurn={endTurn}
-        onOpenResearch={() => setTechOpen((open) => !open)}
+        onOpenResearch={() => openOverlay(techOpen ? null : "tech")}
+        onOpenDesigner={() => openOverlay(designerOpen ? null : "designer")}
       />
     </div>
   );

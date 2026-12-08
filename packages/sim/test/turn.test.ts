@@ -132,6 +132,6 @@ describe("replays", () => {
   it("match the golden checksum (update only when rules change on purpose)", () => {
     const { state } = runReplay({ setup, turns: orders });
     expect(state.turn).toBe(51);
-    expect(checksum(state)).toMatchInlineSnapshot(`"17e1f425"`);
+    expect(checksum(state)).toMatchInlineSnapshot(`"2cfbc240"`);
   });
 });
