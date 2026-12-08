@@ -12,17 +12,25 @@ import {
   resolveTurn,
 } from "@game/sim";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { musicMood, turnCue } from "./audio/cues";
+import { installSound, sound } from "./audio/sound";
 import { PLAYER_ID } from "./game/player";
 import { AUTOSAVE, writeSave } from "./game/saves";
+import { reducedMotion, useSettings } from "./game/settings";
 import { type GameConfig, defaultConfig, randomSeed, readHash, toSetup, writeHash } from "./game/setup";
+import type { CoachContext } from "./game/tutorial";
+import { setEmpirePalette } from "./render/palette";
 import { type Mode, Viewport } from "./render/Viewport";
+import { Coach } from "./ui/Coach";
 import { ColonyScreen } from "./ui/colony/ColonyScreen";
 import { EmpireLegend } from "./ui/EmpireLegend";
 import { EventLog } from "./ui/EventLog";
 import { BattleViewer } from "./ui/battle/BattleViewer";
 import { DiplomacyScreen } from "./ui/diplomacy/DiplomacyScreen";
 import { FleetPanel } from "./ui/FleetPanel";
+import { HelpDialog } from "./ui/game/HelpDialog";
 import { SaveDialog } from "./ui/game/SaveDialog";
+import { SettingsDialog } from "./ui/game/SettingsDialog";
 import { SetupScreen } from "./ui/game/SetupScreen";
 import { VictoryScreen } from "./ui/game/VictoryScreen";
 import { ShipDesigner } from "./ui/ships/ShipDesigner";
@@ -48,6 +56,14 @@ const newSession = (config: GameConfig, start: GameState = createGame(toSetup(co
 });
 
 export function App() {
+  const settings = useSettings();
+  // Views built from here on pick up the chosen empire colours; the viewport is rebuilt when they change.
+  setEmpirePalette(settings.palette);
+  const reduce = reducedMotion(settings);
+  useEffect(() => installSound(), []);
+  useEffect(() => {
+    document.documentElement.classList.toggle("reduce-motion", reduce);
+  }, [reduce]);
   // A shared link starts its game straight away; otherwise the player sets one up first.
   const [session, setSession] = useState<Session | null>(() => {
     const config = readHash(location.hash);
@@ -137,6 +153,13 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   const [diplomacyOpen, setDiplomacyOpen] = useState(false);
   const [battle, setBattle] = useState<BattleReport | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const settings = useSettings();
+  const reduce = reducedMotion(settings);
+
+  // The score turns tense while the player is at war.
+  useEffect(() => sound.setMood(musicMood(game, PLAYER_ID)), [game]);
 
   // Each game remounts this component, so state starts fresh; the URL holds its setup so it can be shared.
   useEffect(() => {
@@ -217,13 +240,20 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         (e) => (e.empireId === PLAYER_ID && e.type !== "GameWon") || e.type === "EmpireEliminated",
       ),
     });
+    sound.play("endTurn");
+    const cue = turnCue(result.events, PLAYER_ID);
+    if (cue) window.setTimeout(() => sound.play(cue), 650);
   }, [game, pending, config]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.target instanceof HTMLTextAreaElement) return;
-      if (setupOpen || savesOpen) return;
+      if (setupOpen || savesOpen || settingsOpen || helpOpen) return;
+      if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+        setHelpOpen(true);
+        return;
+      }
       const overlay = techOpen || designerOpen || diplomacyOpen || battle !== null;
       if (e.key === "Escape") {
         if (battle) setBattle(null);
@@ -244,9 +274,21 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay, setupOpen, savesOpen]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay, setupOpen, savesOpen, settingsOpen, helpOpen]);
 
   const overlayOpen = techOpen || designerOpen || diplomacyOpen || battle !== null;
+  const coach = useMemo<CoachContext>(
+    () => ({
+      game: view,
+      playerId: PLAYER_ID,
+      startTurn: world.turn,
+      inSystem: mode.kind === "system",
+      colonyOpen: colonyPlanet !== null,
+      techOpen,
+      fleetSelected: selectedFleet !== null,
+    }),
+    [view, world, mode, colonyPlanet, techOpen, selectedFleet],
+  );
   const battleSystems = useMemo(
     () => new Set(report?.events.flatMap((e) => (e.type === "Battle" ? [e.systemId] : [])) ?? []),
     [report],
@@ -255,6 +297,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   return (
     <div className="app">
       <Viewport
+        key={settings.palette}
         world={world}
         game={view}
         mode={mode}
@@ -262,7 +305,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         selectedPlanet={selectedPlanet}
         selectedFleet={selectedFleet}
         battleSystems={battleSystems}
-        autoRotate={autoRotate}
+        autoRotate={autoRotate && !reduce}
         onSelectSystem={setSelectedSystem}
         onEnterSystem={enterSystem}
         onSelectPlanet={setSelectedPlanet}
@@ -275,8 +318,11 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
             config={config}
             onNewGame={() => onSetupOpen(true)}
             onSaves={() => onSavesOpen(true)}
-            autoRotate={autoRotate}
+            autoRotate={autoRotate && !reduce}
+            autoRotateBlocked={reduce}
             onAutoRotate={setAutoRotate}
+            onSettings={() => setSettingsOpen(true)}
+            onHelp={() => setHelpOpen(true)}
           />
           <EmpireLegend
             game={view}
@@ -362,6 +408,14 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
       {game.victory && !victorySeen && !setupOpen && (
         <VictoryScreen game={game} onNewGame={() => onSetupOpen(true)} onClose={() => onVictorySeen(true)} />
       )}
+
+      {/* Tips wait while a turn report shares their corner of the screen. */}
+      {!setupOpen && !savesOpen && !settingsOpen && !game.victory && !(report && colonyPlanet === null && !overlayOpen) && (
+        <Coach context={coach} />
+      )}
+
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
 
       {setupOpen && (
         <SetupScreen

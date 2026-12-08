@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import type { PickResult, View } from "./view";
+import { reducedMotion } from "../game/settings";
 
 export interface RendererCallbacks {
   onHover(result: PickResult): void;
@@ -15,6 +16,8 @@ export class GameRenderer {
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private readonly clock = new THREE.Clock();
+  /** Seconds of animation shown so far. */
+  private animTime = 0;
   private readonly resizeObserver: ResizeObserver;
   private view: View | null = null;
   private frame = 0;
@@ -71,9 +74,10 @@ export class GameRenderer {
   private loop = (): void => {
     this.frame = requestAnimationFrame(this.loop);
     const dt = Math.min(this.clock.getDelta(), 0.1);
-    const time = this.clock.elapsedTime;
+    // With reduced motion, animation time stands still: orbits, pulses and star surfaces freeze where they are.
+    if (!reducedMotion()) this.animTime += dt;
     if (!this.view) return;
-    this.view.update(dt, time);
+    this.view.update(dt, this.animTime);
     this.renderer.render(this.view.scene, this.view.camera);
     this.labels.render(this.view.scene, this.view.camera);
   };

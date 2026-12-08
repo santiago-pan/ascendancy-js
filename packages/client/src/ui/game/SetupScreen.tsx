@@ -1,6 +1,7 @@
 import { CONTENT, DIFFICULTY_IDS } from "@game/content";
 import { GALAXY_SIZES, type GalaxySize } from "@game/sim";
 import { useState } from "react";
+import { updateSettings, useSettings } from "../../game/settings";
 import { type GameConfig, clampEmpires, randomSeed } from "../../game/setup";
 
 interface Props {
@@ -18,6 +19,7 @@ export function SetupScreen({ initial, onStart, onLoad, onCancel }: Props) {
   const [config, setConfig] = useState<GameConfig>(initial);
   const set = (patch: Partial<GameConfig>) => setConfig((c) => ({ ...c, ...patch }));
   const maxEmpires = GALAXY_SIZES[config.size].maxEmpires;
+  const settings = useSettings();
 
   return (
     <div className="overlay-screen setup-screen">
@@ -142,6 +144,14 @@ export function SetupScreen({ initial, onStart, onLoad, onCancel }: Props) {
         </div>
 
         <footer className="setup-foot">
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={settings.tutorial}
+              onChange={(e) => updateSettings({ tutorial: e.target.checked, tutorialSeen: e.target.checked ? [] : settings.tutorialSeen })}
+            />
+            Show tips for new players
+          </label>
           <button
             className="primary end-turn"
             disabled={config.seed.trim() === ""}

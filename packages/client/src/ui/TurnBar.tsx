@@ -47,7 +47,7 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch,
       <button onClick={onUndo} disabled={pendingCount === 0} title="Undo your last order this turn">
         Undo{pendingCount > 0 ? ` (${pendingCount})` : ""}
       </button>
-      <button className="end-turn" onClick={onEndTurn} disabled={game.victory !== null}>
+      <button className="end-turn" data-sfx="none" onClick={onEndTurn} disabled={game.victory !== null}>
         {game.victory ? "Game over" : "End turn"}
       </button>
     </div>

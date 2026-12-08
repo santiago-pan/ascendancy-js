@@ -1,3 +1,4 @@
+import { visualSeed } from "./shaders";
 import type { FleetId, GameState, PlanetId, SystemId } from "@game/sim";
 import { useEffect, useMemo, useRef } from "react";
 import {
@@ -81,7 +82,7 @@ export function Viewport(props: Props) {
   // One starmap per generated cluster.
   const { world, game } = props;
   useEffect(() => {
-    const view = new StarmapView(world.galaxy);
+    const view = new StarmapView(world.galaxy, visualSeed(world.seed));
     starmap.current = view;
     return () => {
       if (renderer.current) renderer.current.setView(null);
@@ -107,7 +108,7 @@ export function Viewport(props: Props) {
         .filter((c) => g.galaxy.planets[c.planetId]!.systemId === systemId)
         .map((c) => [c.planetId, colorOf(g, c.empireId)]),
     );
-    const view = new SystemView(world.galaxy, systemId, owners, isExplored(g, systemId));
+    const view = new SystemView(world.galaxy, systemId, owners, isExplored(g, systemId), visualSeed(world.seed));
     systemView.current = view;
     renderer.current?.setView(view);
     return () => {

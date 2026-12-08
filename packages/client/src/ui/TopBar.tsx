@@ -6,11 +6,15 @@ interface Props {
   onNewGame(): void;
   onSaves(): void;
   autoRotate: boolean;
+  /** Reduced motion is on, so the map holds still. */
+  autoRotateBlocked: boolean;
   onAutoRotate(on: boolean): void;
+  onSettings(): void;
+  onHelp(): void;
 }
 
-/** The game menu: what this game is, and new, save and load. */
-export function TopBar({ config, onNewGame, onSaves, autoRotate, onAutoRotate }: Props) {
+/** The game menu: what this game is, and new, save, load and settings. */
+export function TopBar({ config, onNewGame, onSaves, autoRotate, autoRotateBlocked, onAutoRotate, onSettings, onHelp }: Props) {
   return (
     <header className="topbar panel">
       <div className="brand">Untitled 4X</div>
@@ -18,14 +22,23 @@ export function TopBar({ config, onNewGame, onSaves, autoRotate, onAutoRotate }:
         seed {config.seed} · {config.size} · {config.empires} empires · {CONTENT.difficulty[config.difficulty].name}
         {config.turnLimit !== null && ` · ${config.turnLimit} turns`}
       </div>
-      <div className="controls">
+      <nav className="controls" aria-label="Game menu">
         <button onClick={onNewGame}>New game</button>
         <button onClick={onSaves}>Save / load</button>
-        <label className="toggle">
-          <input type="checkbox" checked={autoRotate} onChange={(e) => onAutoRotate(e.target.checked)} />
+        <button onClick={onSettings}>Settings</button>
+        <button onClick={onHelp} aria-label="Controls" title="Controls (?)">
+          ?
+        </button>
+        <label className="toggle" title={autoRotateBlocked ? "Off while motion is reduced (Settings)" : undefined}>
+          <input
+            type="checkbox"
+            checked={autoRotate}
+            disabled={autoRotateBlocked}
+            onChange={(e) => onAutoRotate(e.target.checked)}
+          />
           Auto-rotate
         </label>
-      </div>
+      </nav>
     </header>
   );
 }

@@ -41,7 +41,7 @@ export function SaveDialog({ current, onLoad, onClose }: Props) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal panel" onClick={(e) => e.stopPropagation()}>
+      <div className="modal panel" role="dialog" aria-modal="true" aria-label="Saved games" onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={onClose} aria-label="Close">
           ×
         </button>

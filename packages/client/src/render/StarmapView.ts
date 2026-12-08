@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { STAR_COLORS, STAR_SCALE, WORLD_SCALE } from "./palette";
+import { makeNebula } from "./shaders";
 import { fleetTexture, glowTexture, makeStarfield, ringTexture } from "./textures";
 import { type PickResult, type View, disposeScene, easeInOut } from "./view";
 
@@ -54,9 +55,12 @@ export class StarmapView implements View {
   private readonly routeLines = new THREE.Group();
   private alerts: THREE.Sprite[] = [];
 
-  constructor(private readonly galaxy: Galaxy) {
+  constructor(
+    private readonly galaxy: Galaxy,
+    seed: number,
+  ) {
     this.scene.background = new THREE.Color(0x03040a);
-    this.scene.add(makeStarfield(200));
+    this.scene.add(makeNebula(190, seed), makeStarfield(200));
 
     const extent = Math.max(...galaxy.systems.map((s) => Math.abs(s.position.x))) * WORLD_SCALE;
     this.camera.position.set(0, extent * 1.0, extent * 2.3);

@@ -49,10 +49,24 @@ export const PLANET_RADIUS: Record<PlanetSize, number> = {
 
 export const ZONE_LABEL: Record<OrbitZone, string> = { hot: "Hot", temperate: "Temperate", cold: "Cold" };
 
-export const EMPIRE_COLORS = [0x4cc9f0, 0xf72585, 0x80ed99, 0xffd166, 0xb388ff, 0xff8c42, 0x06d6a0, 0xef476f] as const;
+/** Empire colours. The colour-blind set follows the Okabe–Ito palette, lightened to read on a dark sky. */
+export const EMPIRE_PALETTES = {
+  standard: [0x4cc9f0, 0xf72585, 0x80ed99, 0xffd166, 0xb388ff, 0xff8c42, 0x06d6a0, 0xef476f],
+  colorblind: [0x56b4e9, 0xe69f00, 0x2fc495, 0xf0e442, 0x4a90e2, 0xe0631a, 0xcc79a7, 0xf2f2f2],
+} as const satisfies Record<string, readonly number[]>;
+
+export type EmpirePalette = keyof typeof EMPIRE_PALETTES;
+
+let palette: EmpirePalette = "standard";
+
+/** Choose the empire colours; views built afterwards use them. */
+export function setEmpirePalette(p: EmpirePalette): void {
+  palette = p;
+}
 
 export function empireColor(index: number): number {
-  return EMPIRE_COLORS[index % EMPIRE_COLORS.length]!;
+  const colors = EMPIRE_PALETTES[palette];
+  return colors[index % colors.length]!;
 }
 
 export function hex(color: number): string {

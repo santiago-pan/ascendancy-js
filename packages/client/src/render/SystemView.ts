@@ -2,7 +2,8 @@ import type { Galaxy, PlanetId, SystemId } from "@game/sim";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
-import { PLANET_COLORS, PLANET_RADIUS, STAR_COLORS, STAR_SCALE, hex } from "./palette";
+import { PLANET_RADIUS, STAR_COLORS, STAR_SCALE, hex } from "./palette";
+import { atmosphereMaterial, makeNebula, planetMaterial, starMaterial } from "./shaders";
 import { glowTexture, makeStarfield, ringTexture } from "./textures";
 import { type PickResult, type View, disposeScene } from "./view";
 
@@ -33,6 +34,8 @@ export class SystemView implements View {
   private controls: OrbitControls | undefined;
   private readonly planets: PlanetObjects[] = [];
   private readonly selectionRing: THREE.Sprite;
+  /** Shader materials that animate with time. */
+  private readonly animated: THREE.ShaderMaterial[] = [];
   private hovered: PlanetId | null = null;
   private selected: PlanetId | null = null;
 
@@ -40,19 +43,24 @@ export class SystemView implements View {
    * `owners` colours each settled planet by its empire. An unexplored system
    * shows only its star: the player doesn't know what orbits it yet.
    */
-  constructor(galaxy: Galaxy, systemId: SystemId, owners: ReadonlyMap<PlanetId, number>, explored: boolean) {
+  constructor(
+    galaxy: Galaxy,
+    systemId: SystemId,
+    owners: ReadonlyMap<PlanetId, number>,
+    explored: boolean,
+    seed: number,
+  ) {
     const system = galaxy.systems[systemId]!;
     const planetIds = explored ? system.planetIds : [];
     const starColor = STAR_COLORS[system.starClass];
     const starScale = STAR_SCALE[system.starClass];
 
     this.scene.background = new THREE.Color(0x03040a);
-    this.scene.add(makeStarfield(200));
+    this.scene.add(makeNebula(190, seed), makeStarfield(200));
 
-    const star = new THREE.Mesh(
-      new THREE.SphereGeometry(0.9 * starScale, 32, 24),
-      new THREE.MeshBasicMaterial({ color: starColor }),
-    );
+    const surface = starMaterial(starColor);
+    this.animated.push(surface);
+    const star = new THREE.Mesh(new THREE.SphereGeometry(0.9 * starScale, 48, 32), surface);
     const corona = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: glowTexture(),
@@ -87,16 +95,18 @@ export class SystemView implements View {
       );
 
       const radius = PLANET_RADIUS[p.size] * (p.kind === "gas" ? 1.35 : 1);
-      const body = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 32, 24),
-        new THREE.MeshStandardMaterial({
-          color: PLANET_COLORS[p.kind],
-          roughness: p.kind === "ocean" || p.kind === "ice" ? 0.55 : 0.9,
-          metalness: 0,
-        }),
-      );
+      const homeColor = owners.get(pid);
+      const material = planetMaterial(p.kind, pid, starColor, homeColor ?? null);
+      this.animated.push(material);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 32), material);
       body.position.set(r, 0, 0);
       body.userData.planetId = pid;
+      const air = atmosphereMaterial(p.kind);
+      if (air) {
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.07, 48, 32), air);
+        shell.raycast = () => {};
+        body.add(shell);
+      }
 
       if (p.kind === "gas" && pid % 2 === 0) {
         const rings = new THREE.Mesh(
@@ -113,7 +123,6 @@ export class SystemView implements View {
         body.add(rings);
       }
 
-      const homeColor = owners.get(pid);
       if (homeColor !== undefined) {
         const marker = new THREE.Sprite(
           new THREE.SpriteMaterial({ map: ringTexture(), color: homeColor, depthWrite: false, transparent: true }),
@@ -185,6 +194,7 @@ export class SystemView implements View {
 
   update(dt: number, time: number): void {
     this.controls?.update(dt);
+    for (const m of this.animated) m.uniforms.uTime!.value = time;
     for (const p of this.planets) {
       p.pivot.rotation.y = p.phase + time * p.speed;
       p.body.rotation.y = time * 0.3;
