@@ -7,6 +7,7 @@ import { type Phase, TURN_PHASES, resolveTurn } from "../src/turn";
 
 const setup: GameSetup = {
   seed: "test-seed",
+  galaxySize: "small",
   // Deliberately unsorted, to check the sim sorts them.
   empires: [
     { id: "b", name: "Blue" },
@@ -23,8 +24,8 @@ describe("createGame", () => {
   });
 
   it("rejects duplicate or missing empires", () => {
-    expect(() => createGame({ seed: "x", empires: [] })).toThrow();
-    expect(() => createGame({ seed: "x", empires: [{ id: "a", name: "A" }, { id: "a", name: "B" }] })).toThrow();
+    expect(() => createGame({ seed: "x", galaxySize: "small", empires: [] })).toThrow();
+    expect(() => createGame({ seed: "x", galaxySize: "small", empires: [{ id: "a", name: "A" }, { id: "a", name: "B" }] })).toThrow();
   });
 
   it("is JSON-safe: a round trip changes nothing", () => {
@@ -136,6 +137,6 @@ describe("replays", () => {
   it("match the golden checksum (update only when rules change on purpose)", () => {
     const { state } = runReplay({ setup, turns: orders });
     expect(state.turn).toBe(51);
-    expect(checksum(state)).toMatchInlineSnapshot(`"40a6532a"`);
+    expect(checksum(state)).toMatchInlineSnapshot(`"bd7c19b0"`);
   });
 });

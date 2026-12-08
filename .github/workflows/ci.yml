@@ -18,3 +18,4 @@ jobs:
       - run: npm run typecheck
       # GitHub sets CI=true, so Vitest fails on missing snapshots instead of writing them.
       - run: npm test
+      - run: npm run build

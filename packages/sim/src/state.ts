@@ -1,4 +1,7 @@
-import { type RngState, seedRng } from "./rng";
+import { placeHomes, generateGalaxy } from "./galaxy/generate";
+import { GALAXY_SIZES } from "./galaxy/tables";
+import type { Galaxy, GalaxySize, PlanetId, SystemId } from "./galaxy/types";
+import { Rng, type RngState } from "./rng";
 
 /**
  * Game state is plain data: no classes, no functions, no Maps.
@@ -10,7 +13,7 @@ import { type RngState, seedRng } from "./rng";
  * history.
  */
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export type EmpireId = string;
 
@@ -35,6 +38,8 @@ export interface Empire {
    */
   income: Resources;
   eliminated: boolean;
+  homeSystemId: SystemId;
+  homePlanetId: PlanetId;
 }
 
 export interface GameState {
@@ -43,6 +48,7 @@ export interface GameState {
   /** Turn number about to be played. Starts at 1. */
   turn: number;
   rng: RngState;
+  galaxy: Galaxy;
   /** Sorted by id. */
   empires: Empire[];
 }
@@ -54,6 +60,7 @@ export interface EmpireSetup {
 
 export interface GameSetup {
   seed: string;
+  galaxySize: GalaxySize;
   empires: EmpireSetup[];
 }
 
@@ -71,21 +78,34 @@ export function createGame(setup: GameSetup): GameState {
     ids.add(e.id);
   }
 
-  const empires: Empire[] = setup.empires
-    .map((e) => ({
-      id: e.id,
-      name: e.name,
-      stockpile: zeroResources(),
-      income: { ...STARTING_INCOME },
-      eliminated: false,
-    }))
-    .sort((a, b) => compareIds(a.id, b.id));
+  const maxEmpires = GALAXY_SIZES[setup.galaxySize].maxEmpires;
+  if (setup.empires.length > maxEmpires) {
+    throw new Error(`createGame: a ${setup.galaxySize} cluster supports at most ${maxEmpires} empires`);
+  }
+
+  // Each subsystem gets its own forked stream, so changes to one don't
+  // reshuffle the others.
+  const rng = Rng.fromSeed(setup.seed);
+  const galaxy = generateGalaxy(rng.fork("galaxy"), setup.galaxySize);
+  const sorted = [...setup.empires].sort((a, b) => compareIds(a.id, b.id));
+  const homes = placeHomes(galaxy, rng.fork("homes"), sorted.length);
+
+  const empires: Empire[] = sorted.map((e, i) => ({
+    id: e.id,
+    name: e.name,
+    stockpile: zeroResources(),
+    income: { ...STARTING_INCOME },
+    eliminated: false,
+    homeSystemId: homes[i]!.systemId,
+    homePlanetId: homes[i]!.planetId,
+  }));
 
   return {
     version: STATE_VERSION,
     seed: setup.seed,
     turn: 1,
-    rng: seedRng(setup.seed),
+    rng: rng.getState(),
+    galaxy,
     empires,
   };
 }
