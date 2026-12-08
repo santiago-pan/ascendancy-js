@@ -73,7 +73,7 @@ export function exportSave(state: GameState, config: GameConfig): void {
   const blob = new Blob([serializeGame(state, meta)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `untitled-4x-${config.seed}-turn-${state.turn}.json`;
+  a.download = `lanefall-${config.seed}-turn-${state.turn}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
 }

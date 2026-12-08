@@ -1,4 +1,4 @@
-# Untitled space 4X
+# Lanefall
 
 An original turn-based space strategy game: a 3D star cluster joined by star lanes, colonies built tile by tile, a sprawling tech web and modular ship design. See [PLAN.md](PLAN.md) for the roadmap.
 

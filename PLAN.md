@@ -1,4 +1,4 @@
-# Plan: an original space 4X in the mould of *Ascendancy*
+# Plan: Lanefall, an original space 4X in the mould of *Ascendancy*
 
 ## 0. Framing
 
@@ -68,7 +68,7 @@ All balance numbers live in **data files** (JSON/YAML), never in code, so balanc
 5. **A replay log** records the seed plus commands per turn, so any game can be replayed exactly. This is invaluable for debugging.
 
 ```
-ascendancy/            (rename once the title is chosen)
+lanefall/
 ├── docs/              reference-notes, design, balance
 ├── packages/
 │   ├── sim/           rules, turn pipeline, galaxy gen, AI

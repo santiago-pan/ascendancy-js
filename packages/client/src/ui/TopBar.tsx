@@ -17,7 +17,7 @@ interface Props {
 export function TopBar({ config, onNewGame, onSaves, autoRotate, autoRotateBlocked, onAutoRotate, onSettings, onHelp }: Props) {
   return (
     <header className="topbar panel">
-      <div className="brand">Untitled 4X</div>
+      <div className="brand">Lanefall</div>
       <div className="muted small" title="Share the page's address to share this cluster">
         seed {config.seed} · {config.size} · {config.empires} empires · {CONTENT.difficulty[config.difficulty].name}
         {config.turnLimit !== null && ` · ${config.turnLimit} turns`}

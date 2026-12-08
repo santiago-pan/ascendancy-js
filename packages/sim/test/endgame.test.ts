@@ -185,6 +185,14 @@ describe("save files", () => {
     expect(meta).toEqual({ name: "test" });
   });
 
+  it("still load saves from before the game was named", () => {
+    const s = game();
+    const file = JSON.parse(serializeGame(s, null));
+    expect(file.format).toBe("lanefall-save");
+    expect(deserializeGame(JSON.stringify({ ...file, format: "untitled-4x-save" })).state).toEqual(s);
+    expect(() => deserializeGame(JSON.stringify({ ...file, format: "other-game" }))).toThrow(/isn't a saved game/);
+  });
+
   it("refuse anything else, explaining why", () => {
     const s = game();
     const file = JSON.parse(serializeGame(s, null));
