@@ -110,3 +110,19 @@ const BUILDING_STYLE: Record<string, { color: string; code: string }> = {
 export function buildingStyle(id: string): { color: string; code: string } {
   return BUILDING_STYLE[id] ?? { color: "#9aa4b5", code: id.slice(0, 2).toUpperCase() };
 }
+
+/** Each species' colour and the kind of world shown behind it on the new-game screen. */
+export const SPECIES_LOOK: Record<string, { color: string; world: PlanetKind }> = {
+  lithari: { color: "#d9a86c", world: "arid" },
+  ostrani: { color: "#7fb8ff", world: "ocean" },
+  vaelune: { color: "#f2c46d", world: "gas" },
+  krosk: { color: "#ef6f51", world: "volcanic" },
+  sefirae: { color: "#c98bff", world: "desert" },
+  tilu: { color: "#80ed99", world: "jungle" },
+  myrrhid: { color: "#b8d65a", world: "toxic" },
+  quorra: { color: "#9be3f2", world: "ice" },
+};
+
+export function speciesLook(id: string | null): { color: string; world: PlanetKind } {
+  return (id && SPECIES_LOOK[id]) || { color: "#dbe6ff", world: "terran" };
+}

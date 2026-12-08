@@ -118,31 +118,35 @@ void main() {
   } else {
     col = mix(uLow, uMid, smoothstep(0.3, 0.5, h));
     col = mix(col, uHigh, smoothstep(0.52, 0.72, h));
-    if (h < uWater) {
-      col = mix(uWaterColor * 0.6, uWaterColor, smoothstep(uWater - 0.2, uWater, h));
-      wet = 1.0;
-    }
+    // A soft shoreline: a hard switch between land and sea shows as jagged steps up close.
+    float edge = close ? 0.006 : 0.002;
+    wet = uWater > 0.0 ? 1.0 - smoothstep(uWater - edge, uWater + edge, h) : 0.0;
+    vec3 sea = mix(uWaterColor * 0.6, uWaterColor, smoothstep(uWater - 0.2, uWater, h));
+    col = mix(col, sea, wet);
     float lat = abs(p.y) + (h - 0.5) * 0.35;
     col = mix(col, vec3(0.93, 0.96, 1.0), smoothstep(1.0 - uIce, 1.04 - uIce, lat) * step(0.001, uIce));
     float crack = 1.0 - smoothstep(0.0, 0.025, abs(h - 0.5));
     glow += vec3(1.0, 0.38, 0.08) * crack * uLava * 1.6;
   }
   // Seen up close: finer ground detail and relief lighting.
-  bool relief = close && wet < 0.5 && uBands < 0.5;
+  float landMask = (1.0 - wet) * (1.0 - uBands);
   float fine = close ? fbm(sp * 6.0 + vec3(4.1)) : 0.5;
-  if (relief) col *= 0.8 + 0.4 * fine;
+  if (close) col *= mix(1.0, 0.8 + 0.4 * fine, landMask);
   float cloud = smoothstep(0.55, 0.78, fbm(p * 3.1 + vec3(uSeed * 1.3 + uTime * 0.01, 0.0, 0.0))) * uClouds;
   col = mix(col, vec3(1.0), cloud * 0.85);
 
   vec3 N = normalize(vNormalW);
-  if (relief) {
-    float H = (h + fine * 0.35) * uDetail;
-    vec3 dpdx = dFdx(vPosW);
-    vec3 dpdy = dFdy(vPosW);
+  // Screen-space derivatives are only defined outside per-pixel branches, so take them first.
+  float H = (h + fine * 0.35) * uDetail * landMask;
+  vec3 dpdx = dFdx(vPosW);
+  vec3 dpdy = dFdy(vPosW);
+  float dhdx = dFdx(H);
+  float dhdy = dFdy(H);
+  if (close) {
     vec3 r1 = cross(dpdy, N);
     vec3 r2 = cross(N, dpdx);
     float det = dot(dpdx, r1);
-    vec3 grad = sign(det) * (dFdx(H) * r1 + dFdy(H) * r2);
+    vec3 grad = sign(det) * (dhdx * r1 + dhdy * r2);
     vec3 bumped = normalize(abs(det) * N - grad);
     N = normalize(mix(N, bumped, 1.0 - cloud));
   }
@@ -151,7 +155,10 @@ void main() {
   float ndl = dot(N, L);
   float day = smoothstep(-0.12, 0.25, ndl);
   vec3 lit = col * (0.05 + 1.15 * max(ndl, 0.0)) * uStar;
-  lit += uStar * pow(max(dot(reflect(-L, N), V), 0.0), 40.0) * 0.5 * wet * (1.0 - cloud);
+  // Sunlight glinting off water; tighter up close, where a broad glint looks like a smudge.
+  float glint = max(dot(reflect(-L, N), V), 0.0);
+  float shine = close ? pow(glint, 260.0) * 0.45 : pow(glint, 40.0) * 0.5;
+  lit += uStar * shine * wet * (1.0 - cloud);
   float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   lit += uAtmo * rim * (0.15 + 0.85 * day) * 0.7;
 

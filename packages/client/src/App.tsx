@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { musicMood, turnCue } from "./audio/cues";
 import { installSound, sound } from "./audio/sound";
 import { PLAYER_ID } from "./game/player";
-import { AUTOSAVE, writeSave } from "./game/saves";
+import { AUTOSAVE, readSave, writeSave } from "./game/saves";
 import { reducedMotion, useSettings } from "./game/settings";
 import { type GameConfig, defaultConfig, randomSeed, readHash, toSetup, writeHash } from "./game/setup";
 import type { CoachContext } from "./game/tutorial";
@@ -37,6 +37,7 @@ import { ShipDesigner } from "./ui/ships/ShipDesigner";
 import { SystemHeader, SystemInterior } from "./ui/SystemInterior";
 import { SystemPanel } from "./ui/SystemPanel";
 import { TechScreen } from "./ui/tech/TechScreen";
+import { TitleScreen } from "./ui/title/TitleScreen";
 import { TopBar } from "./ui/TopBar";
 import { TurnBar } from "./ui/TurnBar";
 
@@ -69,32 +70,47 @@ export function App() {
     const config = readHash(location.hash);
     return config ? newSession(config) : null;
   });
-  const [setupOpen, setSetupOpen] = useState(session === null);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
   const [victorySeen, setVictorySeen] = useState(false);
+  /** Before a game: the title, or setting up a new game. */
+  const [front, setFront] = useState<"title" | "setup">("title");
+  const [frontSettings, setFrontSettings] = useState(false);
   if (session === null) {
+    const begin = (s: Session) => {
+      setSession(s);
+      setSavesOpen(false);
+      setSetupOpen(false);
+    };
     return (
       <div className="app">
-        {savesOpen ? (
-          <SaveDialog
-            current={null}
-            onLoad={(state, config) => {
-              setSession(newSession(config, state));
-              setSavesOpen(false);
-              setSetupOpen(false);
+        {front === "title" ? (
+          <TitleScreen
+            onContinue={() => {
+              try {
+                const { state, meta } = readSave(AUTOSAVE);
+                begin(newSession(meta.config, state));
+              } catch {
+                setSavesOpen(true);
+              }
             }}
-            onClose={() => setSavesOpen(false)}
+            onNewGame={() => setFront("setup")}
+            onLoad={() => setSavesOpen(true)}
+            onSettings={() => setFrontSettings(true)}
           />
         ) : (
           <SetupScreen
             initial={defaultConfig()}
-            onStart={(config) => {
-              setSession(newSession(config));
-              setSetupOpen(false);
-            }}
+            onStart={(config) => begin(newSession(config))}
             onLoad={() => setSavesOpen(true)}
+            onCancel={() => setFront("title")}
+            cancelLabel="Title"
           />
         )}
+        {savesOpen && (
+          <SaveDialog current={null} onLoad={(state, config) => begin(newSession(config, state))} onClose={() => setSavesOpen(false)} />
+        )}
+        {frontSettings && <SettingsDialog onClose={() => setFrontSettings(false)} />}
       </div>
     );
   }
@@ -423,6 +439,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
           onStart={(c) => onSession(newSession(c))}
           onLoad={() => onSavesOpen(true)}
           onCancel={() => onSetupOpen(false)}
+          cancelLabel="Back to the game"
         />
       )}
 

@@ -276,7 +276,6 @@ function TechDetails(p: {
               {d.kind === "building" ? "Building" : d.kind === "part" ? "Ship part" : "Effect"}
             </span>
             {d.text}
-            {d.kind === "part" && <span className="muted tiny"> (ships arrive in M5)</span>}
           </li>
         ))}
       </ul>

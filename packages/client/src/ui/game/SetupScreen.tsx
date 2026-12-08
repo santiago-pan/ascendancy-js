@@ -3,164 +3,211 @@ import { GALAXY_SIZES, type GalaxySize } from "@game/sim";
 import { useState } from "react";
 import { updateSettings, useSettings } from "../../game/settings";
 import { type GameConfig, clampEmpires, randomSeed } from "../../game/setup";
+import { speciesLook } from "../../render/palette";
+import { Backdrop } from "../title/Backdrop";
+import { SpeciesEmblem } from "../title/SpeciesEmblem";
 
 interface Props {
   initial: GameConfig;
   onStart(config: GameConfig): void;
   onLoad(): void;
-  /** Present when there's a game to go back to. */
-  onCancel?: () => void;
+  onCancel(): void;
+  /** What going back leads to: the title, or the game in progress. */
+  cancelLabel: string;
 }
 
-const SIZE_LABEL: Record<GalaxySize, string> = { small: "Small", medium: "Medium", large: "Large" };
+const SIZE_TEXT: Record<GalaxySize, { name: string; text: string }> = {
+  small: { name: "Small", text: "A tight cluster. Rivals are close." },
+  medium: { name: "Medium", text: "Room to grow before the borders meet." },
+  large: { name: "Large", text: "A long game across a sprawling cluster." },
+};
 
-/** Everything chosen before a game starts. */
-export function SetupScreen({ initial, onStart, onLoad, onCancel }: Props) {
+/** Seeds each species' backdrop world, so it always looks the same. */
+const WORLD_SEED: Record<string, number> = { lithari: 11, ostrani: 23, vaelune: 5, krosk: 37, sefirae: 2, tilu: 17, myrrhid: 29, quorra: 13 };
+
+/** Everything chosen before a game starts: a people first, then the cluster and the rules. */
+export function SetupScreen({ initial, onStart, onLoad, onCancel, cancelLabel }: Props) {
   const [config, setConfig] = useState<GameConfig>(initial);
   const set = (patch: Partial<GameConfig>) => setConfig((c) => ({ ...c, ...patch }));
-  const maxEmpires = GALAXY_SIZES[config.size].maxEmpires;
   const settings = useSettings();
+  const maxEmpires = GALAXY_SIZES[config.size].maxEmpires;
+  const chosen = config.species ? CONTENT.species[config.species] : null;
+  const look = speciesLook(config.species);
+  const start = () => onStart({ ...config, seed: config.seed.trim() });
 
   return (
-    <div className="overlay-screen setup-screen">
-      <div className="setup panel">
-        <header className="setup-head">
-          <div>
-            <h2>New game</h2>
-            <p className="muted small">
-              The precursor gates have gone dark and the lanes are open to anyone. Win by conquest, or by waking a
-              Keystone Gate.
-            </p>
-          </div>
-          <div className="setup-head-actions">
-            <button onClick={onLoad}>Load a saved game</button>
-            {onCancel && <button onClick={onCancel}>Back to the game</button>}
-          </div>
-        </header>
+    <div className="ng-screen">
+      <Backdrop world={look.world} seed={config.species ? (WORLD_SEED[config.species] ?? 3) : 41} framing="setup" />
+      <div className="ng-vignette" />
 
-        <section>
-          <h3>Your species</h3>
-          <div className="species-grid">
+      <header className="ng-head">
+        <button className="ng-back" onClick={onCancel}>
+          ← {cancelLabel}
+        </button>
+        <div className="ng-title">
+          <span className="ng-kicker">New game</span>
+          <h2>Choose your people</h2>
+        </div>
+        <button className="ng-load" onClick={onLoad}>
+          Load a saved game
+        </button>
+      </header>
+
+      <aside className="ng-species" aria-label="Species">
+        <button
+          className={`ng-species-row ${config.species === null ? "active" : ""}`}
+          aria-pressed={config.species === null}
+          onClick={() => set({ species: null })}
+          style={{ ["--accent" as string]: speciesLook(null).color }}
+        >
+          <SpeciesEmblem id={null} size={40} />
+          <span>
+            <strong>Random</strong>
+            <span className="muted small">Let the cluster decide</span>
+          </span>
+        </button>
+        {Object.entries(CONTENT.species).map(([id, sp]) => (
+          <button
+            key={id}
+            className={`ng-species-row ${config.species === id ? "active" : ""}`}
+            aria-pressed={config.species === id}
+            onClick={() => set({ species: id })}
+            style={{ ["--accent" as string]: speciesLook(id).color }}
+          >
+            <SpeciesEmblem id={id} size={40} />
+            <span>
+              <strong>{sp.name}</strong>
+              <span className="muted small">{sp.abilityText}</span>
+            </span>
+          </button>
+        ))}
+      </aside>
+
+      <section className="ng-hero" style={{ ["--accent" as string]: look.color }} aria-live="polite">
+        <SpeciesEmblem id={config.species} size={84} />
+        <div>
+          <h1>{chosen ? chosen.name : "A people unknown"}</h1>
+          <p className="ng-lore">
+            {chosen
+              ? chosen.description
+              : "Leave it to chance: you'll learn who you are when the game begins, and so will everyone else."}
+          </p>
+          {chosen && (
+            <p className="ng-trait">
+              <span className="ng-trait-label">Trait</span>
+              {chosen.abilityText}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <aside className="ng-rules" aria-label="Cluster and rules">
+        <h3>The cluster</h3>
+        <div className="ng-cards three" role="radiogroup" aria-label="Cluster size">
+          {(Object.keys(GALAXY_SIZES) as GalaxySize[]).map((s) => (
             <button
-              className={`species-card ${config.species === null ? "active" : ""}`}
-              onClick={() => set({ species: null })}
+              key={s}
+              role="radio"
+              aria-checked={config.size === s}
+              className={`ng-card ${config.size === s ? "active" : ""}`}
+              onClick={() => set({ size: s, empires: clampEmpires(s, config.empires) })}
+              title={SIZE_TEXT[s].text}
             >
-              <strong>Random</strong>
-              <span className="muted small">Let the seed decide.</span>
+              <strong>{SIZE_TEXT[s].name}</strong>
+              <span>{GALAXY_SIZES[s].systems} stars</span>
             </button>
-            {Object.entries(CONTENT.species).map(([id, sp]) => (
-              <button
-                key={id}
-                className={`species-card ${config.species === id ? "active" : ""}`}
-                onClick={() => set({ species: id })}
-                title={sp.description}
-              >
-                <strong>{sp.name}</strong>
-                <span className="small">{sp.abilityText}</span>
-                <span className="muted tiny">{sp.description}</span>
-              </button>
-            ))}
+          ))}
+        </div>
+        <p className="muted small ng-note">{SIZE_TEXT[config.size].text}</p>
+
+        <div className="ng-stepper">
+          <span>Rival empires</span>
+          <div>
+            <button
+              aria-label="Fewer rivals"
+              disabled={config.empires <= 2}
+              onClick={() => set({ empires: clampEmpires(config.size, config.empires - 1) })}
+            >
+              −
+            </button>
+            <output aria-live="polite">{config.empires - 1}</output>
+            <button
+              aria-label="More rivals"
+              disabled={config.empires >= maxEmpires}
+              onClick={() => set({ empires: clampEmpires(config.size, config.empires + 1) })}
+            >
+              +
+            </button>
           </div>
-        </section>
-
-        <div className="setup-row">
-          <section>
-            <h3>Cluster</h3>
-            <label className="field">
-              Size
-              <select
-                value={config.size}
-                onChange={(e) => {
-                  const size = e.target.value as GalaxySize;
-                  set({ size, empires: clampEmpires(size, config.empires) });
-                }}
-              >
-                {(Object.keys(GALAXY_SIZES) as GalaxySize[]).map((s) => (
-                  <option key={s} value={s}>
-                    {SIZE_LABEL[s]} ({GALAXY_SIZES[s].systems} stars)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Empires
-              <select value={config.empires} onChange={(e) => set({ empires: Number(e.target.value) })}>
-                {Array.from({ length: maxEmpires - 1 }, (_, i) => i + 2).map((n) => (
-                  <option key={n} value={n}>
-                    {n} (you and {n - 1} more)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Seed
-              <span className="seed-input">
-                <input
-                  value={config.seed}
-                  onChange={(e) => set({ seed: e.target.value })}
-                  spellCheck={false}
-                  size={12}
-                />
-                <button type="button" onClick={() => set({ seed: randomSeed() })} title="A new random seed">
-                  ⟳
-                </button>
-              </span>
-            </label>
-          </section>
-
-          <section>
-            <h3>Difficulty</h3>
-            {DIFFICULTY_IDS.map((id) => (
-              <label key={id} className="choice">
-                <input type="radio" name="difficulty" checked={config.difficulty === id} onChange={() => set({ difficulty: id })} />
-                <span>
-                  <strong>{CONTENT.difficulty[id].name}</strong>
-                  <span className="muted small"> — {CONTENT.difficulty[id].description}</span>
-                </span>
-              </label>
-            ))}
-          </section>
-
-          <section>
-            <h3>Victory</h3>
-            <p className="muted small">
-              Eliminating every rival always wins, and so does completing a {CONTENT.buildings.keystone?.name ?? "Keystone Gate"}.
-            </p>
-            <label className="field">
-              Turn limit
-              <select
-                value={config.turnLimit ?? ""}
-                onChange={(e) => set({ turnLimit: e.target.value ? Number(e.target.value) : null })}
-              >
-                <option value="">None</option>
-                {CONTENT.victory.turnLimits.map((t) => (
-                  <option key={t} value={t}>
-                    {t} turns, then the best score wins
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
         </div>
 
-        <footer className="setup-foot">
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={settings.tutorial}
-              onChange={(e) => updateSettings({ tutorial: e.target.checked, tutorialSeen: e.target.checked ? [] : settings.tutorialSeen })}
-            />
-            Show tips for new players
+        <h3>Difficulty</h3>
+        <div className="ng-cards three" role="radiogroup" aria-label="Difficulty">
+          {DIFFICULTY_IDS.map((id) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={config.difficulty === id}
+              className={`ng-card ${config.difficulty === id ? "active" : ""}`}
+              onClick={() => set({ difficulty: id })}
+              title={CONTENT.difficulty[id].description}
+            >
+              <strong>{CONTENT.difficulty[id].name}</strong>
+            </button>
+          ))}
+        </div>
+        <p className="muted small ng-note">{CONTENT.difficulty[config.difficulty].description}</p>
+
+        <h3>Victory</h3>
+        <div className="ng-chips" role="radiogroup" aria-label="Turn limit">
+          {[null, ...CONTENT.victory.turnLimits].map((t) => (
+            <button
+              key={t ?? "none"}
+              role="radio"
+              aria-checked={config.turnLimit === t}
+              className={`ng-chip ${config.turnLimit === t ? "active" : ""}`}
+              onClick={() => set({ turnLimit: t })}
+            >
+              {t === null ? "No limit" : `${t} turns`}
+            </button>
+          ))}
+        </div>
+        <p className="muted small ng-note">
+          Conquer every rival or complete a {CONTENT.buildings.keystone?.name ?? "Keystone Gate"}
+          {config.turnLimit !== null ? `; after ${config.turnLimit} turns the best score wins.` : "."}
+        </p>
+
+        <details className="ng-advanced">
+          <summary>Advanced</summary>
+          <label className="field">
+            Cluster seed
+            <span className="seed-input">
+              <input value={config.seed} onChange={(e) => set({ seed: e.target.value })} spellCheck={false} size={12} />
+              <button type="button" onClick={() => set({ seed: randomSeed() })} title="A new random seed" aria-label="New random seed">
+                ⟳
+              </button>
+            </span>
           </label>
-          <button
-            className="primary end-turn"
-            disabled={config.seed.trim() === ""}
-            onClick={() => onStart({ ...config, seed: config.seed.trim() })}
-          >
-            Start game
-          </button>
-        </footer>
-      </div>
+          <span className="muted tiny">The same seed and choices make the same cluster, so a game can be shared.</span>
+        </details>
+
+        <label className="toggle ng-tips">
+          <input
+            type="checkbox"
+            checked={settings.tutorial}
+            onChange={(e) => updateSettings({ tutorial: e.target.checked, tutorialSeen: e.target.checked ? [] : settings.tutorialSeen })}
+          />
+          Show tips for new players
+        </label>
+
+        <button className="ng-launch" disabled={config.seed.trim() === ""} onClick={start} data-sfx="endTurn">
+          <span>Launch</span>
+          <span className="ng-launch-sub">
+            {SIZE_TEXT[config.size].name} cluster · {config.empires - 1} {config.empires === 2 ? "rival" : "rivals"} ·{" "}
+            {CONTENT.difficulty[config.difficulty].name}
+          </span>
+        </button>
+      </aside>
     </div>
   );
 }
