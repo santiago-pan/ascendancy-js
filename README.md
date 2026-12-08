@@ -2,6 +2,8 @@
 
 An original turn-based space strategy game: a 3D star cluster joined by star lanes, colonies built tile by tile, a sprawling tech web and modular ship design. See [PLAN.md](PLAN.md) for the roadmap.
 
+**[Play it in your browser](https://santiago-pan.github.io/lanefall/)**: every push to `main` deploys there.
+
 ![The Lanefall title screen](docs/screenshots/title.webp)
 
 ## Screenshots
