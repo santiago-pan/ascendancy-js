@@ -17,6 +17,7 @@ import { EmpireLegend } from "./ui/EmpireLegend";
 import { EventLog } from "./ui/EventLog";
 import { SystemHeader, SystemInterior } from "./ui/SystemInterior";
 import { SystemPanel } from "./ui/SystemPanel";
+import { TechScreen } from "./ui/tech/TechScreen";
 import { TopBar } from "./ui/TopBar";
 import { TurnBar } from "./ui/TurnBar";
 
@@ -40,6 +41,7 @@ export function App() {
   const [selectedSystem, setSelectedSystem] = useState<SystemId | null>(null);
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetId | null>(null);
   const [colonyPlanet, setColonyPlanet] = useState<PlanetId | null>(null);
+  const [techOpen, setTechOpen] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
 
   // A new cluster resets everything and is written to the URL so it can be shared or reloaded.
@@ -52,6 +54,7 @@ export function App() {
     setSelectedSystem(null);
     setSelectedPlanet(null);
     setColonyPlanet(null);
+    setTechOpen(false);
   }, [config, world]);
 
   const enterSystem = useCallback((id: SystemId, planet: PlanetId | null = null) => {
@@ -69,6 +72,7 @@ export function App() {
     (planetId: PlanetId) => {
       const systemId = game.galaxy.planets[planetId]!.systemId;
       enterSystem(systemId, planetId);
+      setTechOpen(false);
       setColonyPlanet(planetId);
     },
     [game, enterSystem],
@@ -87,16 +91,19 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === "Escape") {
-        if (colonyPlanet !== null) setColonyPlanet(null);
+        if (techOpen) setTechOpen(false);
+        else if (colonyPlanet !== null) setColonyPlanet(null);
         else if (mode.kind === "system") backToMap();
         else setSelectedSystem(null);
-      } else if (e.key === "Enter" && mode.kind === "map" && selectedSystem !== null && colonyPlanet === null) {
+      } else if (e.key === "Enter" && mode.kind === "map" && selectedSystem !== null && colonyPlanet === null && !techOpen) {
         enterSystem(selectedSystem);
+      } else if (e.key === "r" || e.key === "R") {
+        setTechOpen((open) => !open);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, colonyPlanet, enterSystem, backToMap]);
+  }, [mode, selectedSystem, colonyPlanet, techOpen, enterSystem, backToMap]);
 
   return (
     <div className="app">
@@ -140,16 +147,19 @@ export function App() {
         </>
       )}
 
-      {colonyPlanet !== null && (
+      {techOpen && <TechScreen game={view} onCommand={issue} onClose={() => setTechOpen(false)} />}
+
+      {colonyPlanet !== null && !techOpen && (
         <ColonyScreen game={view} planetId={colonyPlanet} onCommand={issue} onClose={() => setColonyPlanet(null)} />
       )}
 
-      {report && colonyPlanet === null && (
+      {report && colonyPlanet === null && !techOpen && (
         <EventLog
           game={view}
           turn={report.turn}
           events={report.events}
           onOpenColony={openColony}
+          onOpenResearch={() => setTechOpen(true)}
           onClose={() => setReport(null)}
         />
       )}
@@ -159,6 +169,7 @@ export function App() {
         pendingCount={pending.length}
         onUndo={() => setPending((p) => p.slice(0, -1))}
         onEndTurn={endTurn}
+        onOpenResearch={() => setTechOpen((open) => !open)}
       />
     </div>
   );

@@ -1,6 +1,8 @@
-import { type BuildingId, CONTENT } from "@game/content";
+import { type BuildingId, CONTENT, type TechId } from "@game/content";
 import type { PlanetId } from "./galaxy/types";
-import { type EmpireId, type GameState, findColony, findEmpire } from "./state";
+import { type EmpireId, type GameState, empireModifiers, findColony, findEmpire } from "./state";
+import { isTerrainBuildable } from "./tech/modifiers";
+import { BUILDING_UNLOCKED_BY, buildingAvailable, dequeue, enqueueBack, enqueueFront } from "./tech/research";
 
 /**
  * Everything a player or the AI can do is a Command. Both go through the same
@@ -10,7 +12,14 @@ import { type EmpireId, type GameState, findColony, findEmpire } from "./state";
  * Add new commands to the union and to `validateCommand` / `applyCommand`;
  * the `never` checks make the compiler flag any case that's missing.
  */
-export type Command = RenameEmpire | Resign | QueueBuilding | CancelQueued | Demolish;
+export type Command =
+  | RenameEmpire
+  | Resign
+  | QueueBuilding
+  | CancelQueued
+  | Demolish
+  | QueueResearch
+  | DequeueResearch;
 
 export interface RenameEmpire {
   type: "RenameEmpire";
@@ -41,6 +50,22 @@ export interface Demolish {
   type: "Demolish";
   planetId: PlanetId;
   tile: number;
+}
+
+/**
+ * Queue a tech, along with any prerequisites it still needs. "back" appends;
+ * "front" moves it and its prerequisites to the head of the queue.
+ */
+export interface QueueResearch {
+  type: "QueueResearch";
+  tech: TechId;
+  position: "front" | "back";
+}
+
+/** Remove a tech from the queue, and everything queued that depends on it. */
+export interface DequeueResearch {
+  type: "DequeueResearch";
+  tech: TechId;
 }
 
 /** One empire's orders for one turn. */
@@ -76,9 +101,13 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (!colony || colony.empireId !== empireId) return fail("not your colony");
       const def = CONTENT.buildings[command.building];
       if (!def || !def.buildable) return fail(`"${command.building}" can't be built`);
+      if (!buildingAvailable(command.building, empire.research.known)) {
+        const needs = BUILDING_UNLOCKED_BY.get(command.building)!;
+        return fail(`${def.name} needs ${CONTENT.techs[needs]!.name}`);
+      }
       const tile = Number.isInteger(command.tile) ? colony.tiles[command.tile] : undefined;
       if (!tile) return fail("no such tile");
-      if (!CONTENT.terrain[tile.terrain].buildable) return fail("this terrain can't be built on");
+      if (!isTerrainBuildable(tile.terrain, empireModifiers(empire))) return fail("this terrain can't be built on");
       if (tile.building !== null) return fail("tile already has a building");
       if (colony.queue.some((q) => q.tile === command.tile)) return fail("tile already has something queued");
       if (colony.queue.length >= MAX_QUEUE_LENGTH) return fail(`queue is full (${MAX_QUEUE_LENGTH})`);
@@ -101,6 +130,16 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (tile.building === CONTENT.colony.coreBuilding) return fail("the colony core can't be demolished");
       return ok;
     }
+    case "QueueResearch": {
+      if (!CONTENT.techs[command.tech]) return fail(`unknown tech "${command.tech}"`);
+      if (empire.research.known.includes(command.tech)) return fail("already researched");
+      if (command.position !== "front" && command.position !== "back") return fail("bad queue position");
+      if (command.position === "back" && empire.research.queue.includes(command.tech)) return fail("already queued");
+      return ok;
+    }
+    case "DequeueResearch":
+      if (!empire.research.queue.includes(command.tech)) return fail("not in the research queue");
+      return ok;
     default:
       return assertNever(command);
   }
@@ -126,6 +165,13 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
       return;
     case "Demolish":
       findColony(draft, command.planetId)!.tiles[command.tile]!.building = null;
+      return;
+    case "QueueResearch":
+      if (command.position === "front") enqueueFront(empire.research, command.tech);
+      else enqueueBack(empire.research, command.tech);
+      return;
+    case "DequeueResearch":
+      dequeue(empire.research, command.tech);
       return;
     default:
       assertNever(command);

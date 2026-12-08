@@ -1,5 +1,6 @@
 import { type BuildingId, CONTENT } from "@game/content";
 import { RESOURCE_KEYS, type Resources, addInto, zeroResources } from "../resources";
+import { type EmpireModifiers, NO_MODIFIERS } from "../tech/modifiers";
 import { neighbourIndexes } from "./hex";
 import type { Colony, Tile } from "./types";
 
@@ -42,10 +43,18 @@ export function building(id: BuildingId) {
 }
 
 /** What a building on `index` would produce, given its terrain and neighbours. */
-export function buildingYield(tiles: readonly Tile[], radius: number, index: number, id: BuildingId): BuildingYield {
+export function buildingYield(
+  tiles: readonly Tile[],
+  radius: number,
+  index: number,
+  id: BuildingId,
+  mods: EmpireModifiers = NO_MODIFIERS,
+): BuildingYield {
   const def = building(id);
   const tile = tiles[index]!;
   const base = addInto(zeroResources(), def.output);
+  const techBonus = mods.output.get(id);
+  if (techBonus) addInto(base, techBonus);
 
   const terrain = zeroResources();
   const bonus = CONTENT.terrain[tile.terrain].bonus;
@@ -71,12 +80,12 @@ export function growthCost(population: number): number {
  * Everything a colony produces this turn. Workers fill buildings by staffing
  * priority, then tile order; a building nobody staffs produces nothing.
  */
-export function colonyYield(colony: Colony): ColonyYield {
+export function colonyYield(colony: Colony, mods: EmpireModifiers = NO_MODIFIERS): ColonyYield {
   const tiles: (TileYield | null)[] = colony.tiles.map((t, i) => {
     if (t.building === null) return null;
     const def = building(t.building);
     return {
-      ...buildingYield(colony.tiles, colony.radius, i, t.building),
+      ...buildingYield(colony.tiles, colony.radius, i, t.building, mods),
       building: t.building,
       workers: def.workers,
       staffed: def.workers === 0,
@@ -103,7 +112,7 @@ export function colonyYield(colony: Colony): ColonyYield {
   let housing = 0;
   for (const t of tiles) {
     if (!t) continue;
-    housing += building(t.building).housing;
+    housing += building(t.building).housing + (mods.housing.get(t.building) ?? 0);
     if (t.staffed) {
       t.output = { ...t.potential };
       addInto(total, t.output);
@@ -124,10 +133,15 @@ export function colonyYield(colony: Colony): ColonyYield {
 }
 
 /** How the colony's totals would change if `id` were built on `index` now. For UI previews. */
-export function placementDelta(colony: Colony, index: number, id: BuildingId): { total: Resources; housing: number } {
-  const before = colonyYield(colony);
+export function placementDelta(
+  colony: Colony,
+  index: number,
+  id: BuildingId,
+  mods: EmpireModifiers = NO_MODIFIERS,
+): { total: Resources; housing: number } {
+  const before = colonyYield(colony, mods);
   const tiles = colony.tiles.map((t, i) => (i === index ? { ...t, building: id } : t));
-  const after = colonyYield({ ...colony, tiles });
+  const after = colonyYield({ ...colony, tiles }, mods);
   const total = zeroResources();
   for (const k of RESOURCE_KEYS) total[k] = after.total[k] - before.total[k];
   return { total, housing: after.housing - before.housing };
@@ -138,21 +152,26 @@ export function placementDelta(colony: Colony, index: number, id: BuildingId): {
  * adjacency it gives its neighbours. Unlike placementDelta it ignores who would
  * have to stop working to staff it, which is what a build preview should show.
  */
-export function placementGain(colony: Colony, index: number, id: BuildingId): Resources {
+export function placementGain(
+  colony: Colony,
+  index: number,
+  id: BuildingId,
+  mods: EmpireModifiers = NO_MODIFIERS,
+): Resources {
   const tiles = colony.tiles.map((t, i) => (i === index ? { ...t, building: id } : t));
-  const gain = { ...buildingYield(tiles, colony.radius, index, id).potential };
+  const gain = { ...buildingYield(tiles, colony.radius, index, id, mods).potential };
   for (const n of neighbourIndexes(colony.radius)[index]!) {
     const neighbour = colony.tiles[n]!.building;
     if (neighbour === null) continue;
-    const before = buildingYield(colony.tiles, colony.radius, n, neighbour).potential;
-    const after = buildingYield(tiles, colony.radius, n, neighbour).potential;
+    const before = buildingYield(colony.tiles, colony.radius, n, neighbour, mods).potential;
+    const after = buildingYield(tiles, colony.radius, n, neighbour, mods).potential;
     for (const k of RESOURCE_KEYS) gain[k] += after[k] - before[k];
   }
   return gain;
 }
 
 /** Population not working any building. */
-export function freeWorkers(colony: Colony): number {
-  const y = colonyYield(colony);
+export function freeWorkers(colony: Colony, mods: EmpireModifiers = NO_MODIFIERS): number {
+  const y = colonyYield(colony, mods);
   return colony.population - y.employed;
 }

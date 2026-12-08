@@ -1,4 +1,5 @@
-import type { GameState } from "@game/sim";
+import { CONTENT } from "@game/content";
+import { type GameState, researchEtas } from "@game/sim";
 import { PLAYER_ID } from "../game/player";
 import { RESOURCE_STYLE } from "../render/palette";
 
@@ -7,16 +8,29 @@ interface Props {
   pendingCount: number;
   onUndo(): void;
   onEndTurn(): void;
+  onOpenResearch(): void;
 }
 
-export function TurnBar({ game, pendingCount, onUndo, onEndTurn }: Props) {
+export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch }: Props) {
   const me = game.empires.find((e) => e.id === PLAYER_ID)!;
+  const head = me.research.queue[0];
+  const eta = head ? researchEtas(game, PLAYER_ID)[0]! : null;
   return (
     <div className="turnbar panel">
       <div className="turn-number">Turn {game.turn}</div>
-      <div className="stock" title="Research stockpile (spent on technology in M4)">
-        <span style={{ color: RESOURCE_STYLE.research.color }}>Research</span> {me.stockpile.research}
-      </div>
+      <button className="research-button" onClick={onOpenResearch} title="Open research (R)">
+        <span style={{ color: RESOURCE_STYLE.research.color }}>Research</span>{" "}
+        {head ? (
+          <>
+            {CONTENT.techs[head]!.name}{" "}
+            <span className="muted">
+              · {Number.isFinite(eta) ? `${eta}t` : "never"}
+            </span>
+          </>
+        ) : (
+          <span className="pick">choose a tech ({me.stockpile.research} banked)</span>
+        )}
+      </button>
       <div className="stock" title="Influence stockpile (spent on diplomacy in M8)">
         <span style={{ color: RESOURCE_STYLE.influence.color }}>Influence</span> {me.stockpile.influence}
       </div>

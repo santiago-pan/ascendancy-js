@@ -25,6 +25,8 @@ export const PLANET_SIZE_IDS = ["tiny", "small", "medium", "large", "huge"] as c
 export const ORBIT_ZONE_IDS = ["hot", "temperate", "cold"] as const;
 export const RESOURCE_IDS = ["food", "industry", "research", "influence"] as const;
 export const TERRAIN_IDS = ["plain", "fertile", "ore", "anomaly", "relic", "rough"] as const;
+export const TECH_BRANCH_IDS = ["biology", "engineering", "physics", "society"] as const;
+export const PART_CATEGORY_IDS = ["hull", "drive", "weapon", "shield", "armor", "special"] as const;
 
 export type GalaxySize = (typeof GALAXY_SIZE_IDS)[number];
 export type StarClass = (typeof STAR_CLASS_IDS)[number];
@@ -33,6 +35,10 @@ export type PlanetSize = (typeof PLANET_SIZE_IDS)[number];
 export type OrbitZone = (typeof ORBIT_ZONE_IDS)[number];
 export type ResourceId = (typeof RESOURCE_IDS)[number];
 export type TerrainId = (typeof TERRAIN_IDS)[number];
+export type TechBranch = (typeof TECH_BRANCH_IDS)[number];
+export type PartCategory = (typeof PART_CATEGORY_IDS)[number];
+export type TechId = string;
+export type PartId = string;
 /** Building ids are open-ended data; references are checked by `validateReferences`. */
 export type BuildingId = string;
 
@@ -122,12 +128,46 @@ export const ColonyRulesSchema = z.object({
   homeworldLayout: z.array(z.object({ building: z.string(), q: int(), r: int() })),
 });
 
+/** Empire-wide effects a tech grants once researched. */
+export const ModifierSchema = z.discriminatedUnion("type", [
+  /** Added to a building's base output everywhere in the empire. */
+  z.object({ type: z.literal("buildingOutput"), building: z.string(), bonus: ResourceDeltaSchema }),
+  /** Extra housing from every building of this kind. */
+  z.object({ type: z.literal("buildingHousing"), building: z.string(), housing: posInt() }),
+  /** A terrain that couldn't be built on now can. */
+  z.object({ type: z.literal("terrainBuildable"), terrain: z.enum(TERRAIN_IDS) }),
+]);
+export type Modifier = z.infer<typeof ModifierSchema>;
+
+export const TechSchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  branch: z.enum(TECH_BRANCH_IDS),
+  tier: z.number().int().min(1).max(5),
+  /** Research points to complete. */
+  cost: posInt(),
+  prereqs: z.array(z.string()),
+  unlocks: z.object({ buildings: z.array(z.string()), parts: z.array(z.string()) }),
+  effects: z.array(ModifierSchema),
+});
+export type Tech = z.infer<typeof TechSchema>;
+
+/** Ship components. Stats arrive with ships in M5; for now they exist so techs can unlock them. */
+export const PartSchema = z.object({
+  name: z.string().min(1),
+  category: z.enum(PART_CATEGORY_IDS),
+  description: z.string(),
+});
+export type Part = z.infer<typeof PartSchema>;
+
 export const ContentSchema = z.object({
   galaxy: GalaxyTablesSchema,
   terrain: z.record(z.enum(TERRAIN_IDS), TerrainSchema),
   surfaces: SurfaceTablesSchema,
   buildings: z.record(z.string(), BuildingSchema),
   colony: ColonyRulesSchema,
+  techs: z.record(z.string(), TechSchema),
+  parts: z.record(z.string(), PartSchema),
 });
 export type Content = z.infer<typeof ContentSchema>;
 
@@ -173,6 +213,64 @@ export function validateReferences(c: Content): string[] {
   if (classes.size !== c.galaxy.starClasses.length) problems.push("galaxy.starClasses: duplicate class");
 
   if (!c.surfaces.terrainByKind.terran) problems.push("surfaces.terrainByKind: homeworlds are terran, so terran needs a surface");
+
+  problems.push(...validateTechs(c));
+  return problems;
+}
+
+function validateTechs(c: Content): string[] {
+  const problems: string[] = [];
+  const techIds = new Set(Object.keys(c.techs));
+  const unlockedBy = new Map<string, string>();
+
+  for (const [id, t] of Object.entries(c.techs)) {
+    for (const p of t.prereqs) {
+      const pre = c.techs[p];
+      if (!pre) problems.push(`techs.${id}: unknown prereq "${p}"`);
+      else if (pre.tier >= t.tier) problems.push(`techs.${id}: prereq "${p}" is not in an earlier tier`);
+    }
+    if (new Set(t.prereqs).size !== t.prereqs.length) problems.push(`techs.${id}: duplicate prereq`);
+
+    for (const b of t.unlocks.buildings) {
+      const def = c.buildings[b];
+      if (!def) problems.push(`techs.${id}: unlocks unknown building "${b}"`);
+      else if (!def.buildable) problems.push(`techs.${id}: unlocks "${b}", which can't be built`);
+      const key = `building:${b}`;
+      if (unlockedBy.has(key)) problems.push(`techs.${id}: "${b}" is already unlocked by "${unlockedBy.get(key)}"`);
+      unlockedBy.set(key, id);
+    }
+    for (const p of t.unlocks.parts) {
+      if (!c.parts[p]) problems.push(`techs.${id}: unlocks unknown part "${p}"`);
+      const key = `part:${p}`;
+      if (unlockedBy.has(key)) problems.push(`techs.${id}: "${p}" is already unlocked by "${unlockedBy.get(key)}"`);
+      unlockedBy.set(key, id);
+    }
+    for (const e of t.effects) {
+      if ((e.type === "buildingOutput" || e.type === "buildingHousing") && !c.buildings[e.building]) {
+        problems.push(`techs.${id}: effect on unknown building "${e.building}"`);
+      }
+      if (e.type === "terrainBuildable" && c.terrain[e.terrain].buildable) {
+        problems.push(`techs.${id}: terrain "${e.terrain}" is already buildable`);
+      }
+    }
+    if (t.unlocks.buildings.length + t.unlocks.parts.length + t.effects.length === 0) {
+      problems.push(`techs.${id}: does nothing`);
+    }
+  }
+
+  // The prereq graph must be acyclic. (Earlier-tier prereqs already imply it; this guards the tier rule itself.)
+  const state = new Map<string, "visiting" | "done">();
+  const visit = (id: string, path: string[]): void => {
+    if (state.get(id) === "done" || !techIds.has(id)) return;
+    if (state.get(id) === "visiting") {
+      problems.push(`techs: prerequisite cycle ${[...path, id].join(" → ")}`);
+      return;
+    }
+    state.set(id, "visiting");
+    for (const p of c.techs[id]!.prereqs) visit(p, [...path, id]);
+    state.set(id, "done");
+  };
+  for (const id of techIds) visit(id, []);
 
   return problems;
 }

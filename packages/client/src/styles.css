@@ -43,6 +43,9 @@ body,
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* CSS2DRenderer sets a z-index on every label; keep them inside this layer so they never cover the UI. */
+  isolation: isolate;
+  z-index: 0;
 }
 
 /* ---------- 3D labels ---------- */
@@ -421,7 +424,8 @@ button.end-turn {
 
 /* ---------- colony screen ---------- */
 
-.colony-screen {
+.colony-screen,
+.overlay-screen {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -674,4 +678,237 @@ button.end-turn {
 
 .breakdown dd {
   margin: 0;
+}
+
+/* ---------- research ---------- */
+
+.research-button {
+  background: none;
+  border: 1px solid transparent;
+  font-size: 13px;
+  max-width: 340px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.research-button .pick {
+  color: #ffd166;
+}
+
+.stat.wide {
+  min-width: 220px;
+}
+
+.build-item.locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.build-item.locked:hover {
+  border-color: var(--panel-border);
+}
+
+.tech-tree {
+  flex: 1;
+  overflow: auto;
+  padding: 8px;
+  min-width: 0;
+}
+
+.tech-canvas {
+  position: relative;
+}
+
+.tier-heads > div {
+  position: absolute;
+  top: 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-align: center;
+}
+
+.tech-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tech-edges .edge {
+  fill: none;
+  stroke: rgba(140, 170, 230, 0.28);
+  stroke-width: 1.5;
+}
+
+.tech-edges .edge.done {
+  stroke: rgba(156, 242, 176, 0.45);
+}
+
+.tech-edges .edge.hot {
+  stroke: #ffd166;
+  stroke-width: 2.5;
+}
+
+.lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.lane span {
+  position: absolute;
+  top: 6px;
+  left: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.tech-card {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr;
+  gap: 2px 6px;
+  padding: 6px 8px 6px 10px;
+  text-align: left;
+  border-left-width: 4px;
+  background: rgba(22, 32, 58, 0.95);
+  overflow: hidden;
+}
+
+.tech-card .tech-name {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tech-card .tech-cost {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tech-card .tech-unlocks {
+  grid-column: 1 / span 2;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tech-card .tech-queue-num {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #ffd166;
+  color: #0b0f18;
+  font: 700 11px ui-sans-serif, system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tech-card.known {
+  background: rgba(40, 90, 60, 0.55);
+}
+
+.tech-card.known .tech-cost {
+  color: #9cf2b0;
+}
+
+.tech-card.available {
+  border-color: rgba(169, 200, 255, 0.55);
+}
+
+.tech-card.locked {
+  opacity: 0.55;
+}
+
+.tech-card.queued {
+  border-color: #ffd166;
+}
+
+.tech-card.on-path {
+  opacity: 1;
+  border-color: rgba(255, 209, 102, 0.7);
+}
+
+.tech-card.selected {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+  opacity: 1;
+}
+
+.tech-details h2 {
+  margin-top: 4px;
+}
+
+.tech-effects {
+  margin: 8px 0;
+}
+
+.tech-effects li {
+  font-size: 13px;
+  padding: 2px 0;
+}
+
+.effect-kind {
+  display: inline-block;
+  min-width: 70px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.effect-kind.building {
+  color: #f29e4c;
+}
+
+.effect-kind.part {
+  color: #6cb4ff;
+}
+
+.effect-kind.effect {
+  color: #9cf2b0;
+}
+
+.tech-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.tech-actions button.primary {
+  width: auto;
+  margin-top: 0;
+  padding: 6px 14px;
+}
+
+.tech-actions button.danger {
+  margin-top: 0;
+}
+
+.known-line {
+  color: #9cf2b0;
+  font-weight: 600;
+}
+
+.tech-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
 }

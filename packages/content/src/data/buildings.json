@@ -5,7 +5,12 @@
     "cost": 0,
     "workers": 0,
     "housing": 4,
-    "output": { "food": 2, "industry": 2, "research": 1, "influence": 1 },
+    "output": {
+      "food": 2,
+      "industry": 2,
+      "research": 1,
+      "influence": 1
+    },
     "adjacency": [],
     "buildable": false,
     "staffingPriority": 0
@@ -27,8 +32,17 @@
     "cost": 20,
     "workers": 1,
     "housing": 0,
-    "output": { "food": 3 },
-    "adjacency": [{ "neighbor": "grow_dome", "bonus": { "food": 1 } }],
+    "output": {
+      "food": 3
+    },
+    "adjacency": [
+      {
+        "neighbor": "grow_dome",
+        "bonus": {
+          "food": 1
+        }
+      }
+    ],
     "buildable": true,
     "staffingPriority": 1
   },
@@ -38,10 +52,22 @@
     "cost": 25,
     "workers": 1,
     "housing": 0,
-    "output": { "industry": 3 },
+    "output": {
+      "industry": 3
+    },
     "adjacency": [
-      { "neighbor": "forge", "bonus": { "industry": 1 } },
-      { "neighbor": "core", "bonus": { "industry": 1 } }
+      {
+        "neighbor": "forge",
+        "bonus": {
+          "industry": 1
+        }
+      },
+      {
+        "neighbor": "core",
+        "bonus": {
+          "industry": 1
+        }
+      }
     ],
     "buildable": true,
     "staffingPriority": 2
@@ -52,8 +78,17 @@
     "cost": 30,
     "workers": 1,
     "housing": 0,
-    "output": { "research": 3 },
-    "adjacency": [{ "neighbor": "spire", "bonus": { "research": 1 } }],
+    "output": {
+      "research": 3
+    },
+    "adjacency": [
+      {
+        "neighbor": "spire",
+        "bonus": {
+          "research": 1
+        }
+      }
+    ],
     "buildable": true,
     "staffingPriority": 3
   },
@@ -63,9 +98,140 @@
     "cost": 30,
     "workers": 1,
     "housing": 0,
-    "output": { "influence": 2 },
-    "adjacency": [{ "neighbor": "dwelling", "bonus": { "influence": 1 } }],
+    "output": {
+      "influence": 2
+    },
+    "adjacency": [
+      {
+        "neighbor": "dwelling",
+        "bonus": {
+          "influence": 1
+        }
+      }
+    ],
     "buildable": true,
     "staffingPriority": 4
+  },
+  "bio_vat": {
+    "name": "Bio-Vat",
+    "description": "Engineered organisms grown in tanks. Feeds on runoff from nearby Grow Domes.",
+    "cost": 40,
+    "workers": 1,
+    "housing": 0,
+    "output": {
+      "food": 5
+    },
+    "adjacency": [
+      {
+        "neighbor": "grow_dome",
+        "bonus": {
+          "food": 1
+        }
+      }
+    ],
+    "buildable": true,
+    "staffingPriority": 1
+  },
+  "deep_drill": {
+    "name": "Deep Drill",
+    "description": "Bores far below the crust. Feeds raw stock to neighbouring Forges.",
+    "cost": 50,
+    "workers": 1,
+    "housing": 0,
+    "output": {
+      "industry": 5
+    },
+    "adjacency": [
+      {
+        "neighbor": "forge",
+        "bonus": {
+          "industry": 1
+        }
+      }
+    ],
+    "buildable": true,
+    "staffingPriority": 2
+  },
+  "nanoforge": {
+    "name": "Nanoforge",
+    "description": "Assembles goods atom by atom. Nanoforges share their swarms.",
+    "cost": 90,
+    "workers": 1,
+    "housing": 0,
+    "output": {
+      "industry": 7
+    },
+    "adjacency": [
+      {
+        "neighbor": "nanoforge",
+        "bonus": {
+          "industry": 2
+        }
+      }
+    ],
+    "buildable": true,
+    "staffingPriority": 2
+  },
+  "data_vault": {
+    "name": "Data Vault",
+    "description": "Quantum archives that turn raw observations into theory. Best beside Research Spires.",
+    "cost": 60,
+    "workers": 1,
+    "housing": 0,
+    "output": {
+      "research": 5
+    },
+    "adjacency": [
+      {
+        "neighbor": "spire",
+        "bonus": {
+          "research": 1
+        }
+      }
+    ],
+    "buildable": true,
+    "staffingPriority": 3
+  },
+  "consulate": {
+    "name": "Consulate",
+    "description": "Hosts envoys and traders. Gains standing from nearby Assembly Halls.",
+    "cost": 60,
+    "workers": 1,
+    "housing": 0,
+    "output": {
+      "influence": 4
+    },
+    "adjacency": [
+      {
+        "neighbor": "assembly",
+        "bonus": {
+          "influence": 1
+        }
+      }
+    ],
+    "buildable": true,
+    "staffingPriority": 4
+  },
+  "arcology": {
+    "name": "Arcology",
+    "description": "A self-contained city tower. Houses far more people than a Dwelling Stack.",
+    "cost": 80,
+    "workers": 0,
+    "housing": 8,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 0
+  },
+  "shipyard": {
+    "name": "Orbital Shipyard",
+    "description": "Docks and gantries for building starships. Ship construction arrives in M5.",
+    "cost": 50,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5
   }
 }

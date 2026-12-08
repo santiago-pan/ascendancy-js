@@ -6,10 +6,11 @@ interface Props {
   turn: number;
   events: TurnEvent[];
   onOpenColony(planetId: number): void;
+  onOpenResearch(): void;
   onClose(): void;
 }
 
-function describe(game: GameState, e: TurnEvent): { text: string; planetId?: number } | null {
+function describe(game: GameState, e: TurnEvent): { text: string; planetId?: number; research?: boolean } | null {
   const planet = (id: number) => game.galaxy.planets[id]!.name;
   const building = (id: string) => CONTENT.buildings[id]?.name ?? id;
   switch (e.type) {
@@ -21,6 +22,8 @@ function describe(game: GameState, e: TurnEvent): { text: string; planetId?: num
       return { text: `${planet(e.planetId)} grew to ${e.population} population`, planetId: e.planetId };
     case "ColonyStarved":
       return { text: `${planet(e.planetId)} is starving: down to ${e.population}`, planetId: e.planetId };
+    case "TechResearched":
+      return { text: `Researched ${CONTENT.techs[e.tech]?.name ?? e.tech}`, research: true };
     case "CommandRejected":
       return { text: `Order rejected: ${e.reason}` };
     default:
@@ -29,7 +32,7 @@ function describe(game: GameState, e: TurnEvent): { text: string; planetId?: num
 }
 
 /** The player's report for the turn that just ended. */
-export function EventLog({ game, turn, events, onOpenColony, onClose }: Props) {
+export function EventLog({ game, turn, events, onOpenColony, onOpenResearch, onClose }: Props) {
   const lines = events.map((e) => describe(game, e)).filter((x) => x !== null);
   return (
     <aside className="eventlog panel">
@@ -43,7 +46,11 @@ export function EventLog({ game, turn, events, onOpenColony, onClose }: Props) {
         <ul>
           {lines.map((l, i) => (
             <li key={i}>
-              {l.planetId !== undefined ? (
+              {l.research ? (
+                <button className="link" onClick={onOpenResearch}>
+                  {l.text}
+                </button>
+              ) : l.planetId !== undefined ? (
                 <button className="link" onClick={() => onOpenColony(l.planetId!)}>
                   {l.text}
                 </button>

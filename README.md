@@ -6,9 +6,9 @@ An original turn-based space strategy game: a 3D star cluster joined by star lan
 
 | Package | What it is |
 |---|---|
-| `packages/content` | Game data as JSON (galaxy tables, terrain, buildings, colony rules), validated by Zod schemas plus cross-reference checks at load. |
+| `packages/content` | Game data as JSON (galaxy tables, terrain, buildings, colony rules, techs, ship parts), validated by Zod schemas plus cross-reference checks at load. |
 | `packages/sim` | Game rules. Pure TypeScript, deterministic, no rendering. Runs headless in Node. Reads its numbers from `content`. |
-| `packages/client` | Vite + React + Three.js: the 3D cluster map, system view and colony screen. |
+| `packages/client` | Vite + React + Three.js: the 3D cluster map, system view, colony screen and research tree. |
 
 To rebalance, edit the JSON in `packages/content/src/data/`. The content tests catch broken references, and the sim's golden checksums will flag that the rules changed.
 

@@ -1,0 +1,591 @@
+{
+  "b_soil": {
+    "name": "Soil Synthesis",
+    "description": "Manufactured growth media make every dome more productive.",
+    "branch": "biology",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "grow_dome",
+        "bonus": {
+          "food": 1
+        }
+      }
+    ]
+  },
+  "b_compact": {
+    "name": "Compact Living",
+    "description": "Smarter interiors fit more families into the same stack.",
+    "branch": "biology",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingHousing",
+        "building": "dwelling",
+        "housing": 1
+      }
+    ]
+  },
+  "b_vat": {
+    "name": "Gene-Tailored Crops",
+    "description": "Organisms designed for yield rather than taste.",
+    "branch": "biology",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "b_soil"
+    ],
+    "unlocks": {
+      "buildings": [
+        "bio_vat"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "b_arcology": {
+    "name": "Arcology Design",
+    "description": "Whole cities raised as single sealed structures.",
+    "branch": "biology",
+    "tier": 3,
+    "cost": 130,
+    "prereqs": [
+      "b_compact",
+      "e_modular"
+    ],
+    "unlocks": {
+      "buildings": [
+        "arcology"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "b_symbiosis": {
+    "name": "Symbiotic Ecology",
+    "description": "Vat cultures that feed each other's waste back in.",
+    "branch": "biology",
+    "tier": 3,
+    "cost": 130,
+    "prereqs": [
+      "b_vat"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "bio_vat",
+        "bonus": {
+          "food": 2
+        }
+      }
+    ]
+  },
+  "b_longevity": {
+    "name": "Longevity Therapy",
+    "description": "Longer, healthier lives make for a steadier core population.",
+    "branch": "biology",
+    "tier": 4,
+    "cost": 220,
+    "prereqs": [
+      "b_symbiosis"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "core",
+        "bonus": {
+          "food": 2,
+          "influence": 1
+        }
+      }
+    ]
+  },
+  "b_genesis": {
+    "name": "Genesis Seeding",
+    "description": "Seed whole biomes. Domes become gardens.",
+    "branch": "biology",
+    "tier": 5,
+    "cost": 340,
+    "prereqs": [
+      "b_longevity",
+      "e_shaping"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "grow_dome",
+        "bonus": {
+          "food": 2
+        }
+      }
+    ]
+  },
+  "e_modular": {
+    "name": "Modular Fabrication",
+    "description": "Standard parts and swappable tooling for every forge.",
+    "branch": "engineering",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "forge",
+        "bonus": {
+          "industry": 1
+        }
+      }
+    ]
+  },
+  "e_yards": {
+    "name": "Orbital Yards",
+    "description": "Construct docks in orbit to build starships.",
+    "branch": "engineering",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [
+        "shipyard"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "e_drill": {
+    "name": "Deep Drilling",
+    "description": "Reach the rich seams far below the crust.",
+    "branch": "engineering",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "e_modular"
+    ],
+    "unlocks": {
+      "buildings": [
+        "deep_drill"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "e_shaping": {
+    "name": "Ground Shaping",
+    "description": "Grade and stabilise broken land so it can be built on.",
+    "branch": "engineering",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "e_modular"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "terrainBuildable",
+        "terrain": "rough"
+      }
+    ]
+  },
+  "e_fusion": {
+    "name": "Fusion Drives",
+    "description": "Contained fusion torches for faster lane transit.",
+    "branch": "engineering",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "e_yards"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "fusion_drive"
+      ]
+    },
+    "effects": []
+  },
+  "e_frames": {
+    "name": "Frigate Frames",
+    "description": "Larger hulls with room for real armament.",
+    "branch": "engineering",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "e_yards"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "hull_medium"
+      ]
+    },
+    "effects": []
+  },
+  "e_armor": {
+    "name": "Composite Armor",
+    "description": "Layered plating for warships.",
+    "branch": "engineering",
+    "tier": 3,
+    "cost": 130,
+    "prereqs": [
+      "e_frames"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "armor_plate"
+      ]
+    },
+    "effects": []
+  },
+  "e_nano": {
+    "name": "Nanoforges",
+    "description": "Assembly at the molecular scale.",
+    "branch": "engineering",
+    "tier": 3,
+    "cost": 130,
+    "prereqs": [
+      "e_drill",
+      "p_compute"
+    ],
+    "unlocks": {
+      "buildings": [
+        "nanoforge"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "e_keel": {
+    "name": "Capital Keels",
+    "description": "The engineering to hold a capital ship together.",
+    "branch": "engineering",
+    "tier": 4,
+    "cost": 220,
+    "prereqs": [
+      "e_frames",
+      "e_nano"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "hull_large"
+      ]
+    },
+    "effects": []
+  },
+  "e_fold": {
+    "name": "Fold Drive",
+    "description": "Put fold theory to work in an engine.",
+    "branch": "engineering",
+    "tier": 5,
+    "cost": 340,
+    "prereqs": [
+      "e_fusion",
+      "p_fold"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "fold_drive"
+      ]
+    },
+    "effects": []
+  },
+  "p_field": {
+    "name": "Field Theory",
+    "description": "A unified model that sharpens every experiment.",
+    "branch": "physics",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "spire",
+        "bonus": {
+          "research": 1
+        }
+      }
+    ]
+  },
+  "p_sensors": {
+    "name": "Long-Range Sensors",
+    "description": "See further along the lanes.",
+    "branch": "physics",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "scanner"
+      ]
+    },
+    "effects": []
+  },
+  "p_compute": {
+    "name": "Quantum Computing",
+    "description": "Machines that think in superposition.",
+    "branch": "physics",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "p_field"
+    ],
+    "unlocks": {
+      "buildings": [
+        "data_vault"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "p_deflect": {
+    "name": "Deflector Theory",
+    "description": "Bend incoming energy away from a hull.",
+    "branch": "physics",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "p_field"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "deflector"
+      ]
+    },
+    "effects": []
+  },
+  "p_plasma": {
+    "name": "Plasma Physics",
+    "description": "Hold a star's fire in a magnetic bottle.",
+    "branch": "physics",
+    "tier": 3,
+    "cost": 130,
+    "prereqs": [
+      "p_deflect"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "plasma_lance"
+      ]
+    },
+    "effects": []
+  },
+  "p_fold": {
+    "name": "Fold Space Theory",
+    "description": "Space can be creased like paper. The archives get busy.",
+    "branch": "physics",
+    "tier": 4,
+    "cost": 220,
+    "prereqs": [
+      "p_compute",
+      "p_plasma"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "data_vault",
+        "bonus": {
+          "research": 2
+        }
+      }
+    ]
+  },
+  "p_phase": {
+    "name": "Phase Shielding",
+    "description": "Slip a hull partly out of phase with the universe.",
+    "branch": "physics",
+    "tier": 4,
+    "cost": 220,
+    "prereqs": [
+      "p_plasma"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "phase_shield"
+      ]
+    },
+    "effects": []
+  },
+  "p_beam": {
+    "name": "Particle Beams",
+    "description": "Accelerators small enough to mount on a ship.",
+    "branch": "physics",
+    "tier": 5,
+    "cost": 340,
+    "prereqs": [
+      "p_phase"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "particle_beam"
+      ]
+    },
+    "effects": []
+  },
+  "s_charter": {
+    "name": "Civic Charter",
+    "description": "A written compact gives every hall more weight.",
+    "branch": "society",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "assembly",
+        "bonus": {
+          "influence": 1
+        }
+      }
+    ]
+  },
+  "s_logistics": {
+    "name": "Colonial Logistics",
+    "description": "Better supply lets each colony core house more settlers.",
+    "branch": "society",
+    "tier": 1,
+    "cost": 30,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingHousing",
+        "building": "core",
+        "housing": 2
+      }
+    ]
+  },
+  "s_xeno": {
+    "name": "Xenolinguistics",
+    "description": "Learn to talk to those who aren't like us.",
+    "branch": "society",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "s_charter"
+    ],
+    "unlocks": {
+      "buildings": [
+        "consulate"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "s_militia": {
+    "name": "Planetary Militia",
+    "description": "Train and equip ground forces.",
+    "branch": "society",
+    "tier": 2,
+    "cost": 70,
+    "prereqs": [
+      "s_logistics"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "troop_bay"
+      ]
+    },
+    "effects": []
+  },
+  "s_culture": {
+    "name": "Shared Culture",
+    "description": "Art and media that bind colonies together. Every home has a voice.",
+    "branch": "society",
+    "tier": 3,
+    "cost": 130,
+    "prereqs": [
+      "s_xeno"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "dwelling",
+        "bonus": {
+          "influence": 1
+        }
+      }
+    ]
+  },
+  "s_senate": {
+    "name": "Federal Senate",
+    "description": "A chamber where every world is represented.",
+    "branch": "society",
+    "tier": 4,
+    "cost": 220,
+    "prereqs": [
+      "s_culture"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "consulate",
+        "bonus": {
+          "influence": 2
+        }
+      }
+    ]
+  }
+}

@@ -5,8 +5,12 @@ import {
   type Command,
   type GameState,
   type PlanetId,
+  BUILDING_UNLOCKED_BY,
+  NO_MODIFIERS,
   type Tile,
+  buildingAvailable,
   colonyYield,
+  empireModifiers,
   findColony,
   generateSurface,
   freeWorkers,
@@ -36,11 +40,14 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
   const planet = game.galaxy.planets[planetId]!;
   const colony = findColony(game, planetId) ?? null;
   const mine = colony?.empireId === PLAYER_ID;
+  const ownerEmpire = colony ? game.empires.find((e) => e.id === colony.empireId) : undefined;
+  const mods = ownerEmpire ? empireModifiers(ownerEmpire) : NO_MODIFIERS;
+  const known = ownerEmpire?.research.known ?? [];
   const surface: Tile[] | null = useMemo(
     () => colony?.tiles ?? generateSurface(game.seed, planet),
     [colony, game.seed, planet],
   );
-  const yields = useMemo(() => (colony ? colonyYield(colony) : null), [colony]);
+  const yields = useMemo(() => (colony ? colonyYield(colony, mods) : null), [colony, mods]);
 
   const [brush, setBrush] = useState<BuildingId | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -70,8 +77,8 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
     if (!brush || hovered === null || !colony) return null;
     const check = validateCommand(game, PLAYER_ID, queueCommand(hovered, brush));
     if (!check.ok) return { ok: false, delta: null, reason: check.reason };
-    return { ok: true, delta: placementGain(colony, hovered, brush), reason: "" };
-  }, [brush, hovered, colony, game]);
+    return { ok: true, delta: placementGain(colony, hovered, brush, mods), reason: "" };
+  }, [brush, hovered, colony, game, mods]);
 
   const onTileClick = (i: number) => {
     if (mine && brush) {
@@ -131,10 +138,15 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
               <>
                 <h3>Build</h3>
                 <ul className="build-list">
-                  {BUILDABLE.map(([id, b]) => (
+                  {BUILDABLE.map(([id, b]) => {
+                    const available = buildingAvailable(id, known);
+                    const needs = BUILDING_UNLOCKED_BY.get(id);
+                    return (
                     <li key={id}>
                       <button
-                        className={`build-item ${brush === id ? "active" : ""}`}
+                        className={`build-item ${brush === id ? "active" : ""} ${available ? "" : "locked"}`}
+                        disabled={!available}
+                        title={available ? undefined : `Needs ${CONTENT.techs[needs!]!.name}`}
                         onClick={() => {
                           setBrush(brush === id ? null : id);
                           setSelected(null);
@@ -144,7 +156,9 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
                           {buildingStyle(id).code}
                         </span>
                         <span className="build-name">{b.name}</span>
-                        <span className="muted small build-cost">{b.cost} ind</span>
+                        <span className="muted small build-cost">
+                          {available ? `${b.cost} ind` : `Needs ${CONTENT.techs[needs!]!.name}`}
+                        </span>
                         <span className="small build-stats">
                           {formatDelta(b.output) || "No output"}
                           {b.housing > 0 && ` · +${b.housing} housing`}
@@ -162,7 +176,8 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
                         )}
                       </button>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
                 {brush && (
                   <p className="brush-hint small">
@@ -170,7 +185,7 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
                       ? `Click a tile to queue a ${CONTENT.buildings[brush]!.name}. Esc to stop.`
                       : brushPreview.ok
                         ? `Here: ${formatDelta(brushPreview.delta!) || "no output"} once staffed.${
-                            CONTENT.buildings[brush]!.workers > freeWorkers(colony)
+                            CONTENT.buildings[brush]!.workers > freeWorkers(colony, mods)
                               ? " No free worker right now: it will need the population to grow, or take a worker from another building."
                               : ""
                           }`

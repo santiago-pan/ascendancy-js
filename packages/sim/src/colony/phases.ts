@@ -1,5 +1,6 @@
 import { CONTENT } from "@game/content";
-import { findEmpire } from "../state";
+import { empireModifiers, findEmpire } from "../state";
+import { isTerrainBuildable } from "../tech/modifiers";
 import type { Phase } from "../turn";
 import { building, colonyYield } from "./yield";
 
@@ -13,7 +14,8 @@ export const productionPhase: Phase = (draft, ctx) => {
     const empire = findEmpire(draft, colony.empireId);
     if (!empire || empire.eliminated) continue;
 
-    const y = colonyYield(colony);
+    const mods = empireModifiers(empire);
+    const y = colonyYield(colony, mods);
     ctx.colonyYields.set(colony.planetId, y);
     empire.stockpile.research += y.total.research;
     empire.stockpile.influence += y.total.influence;
@@ -22,7 +24,7 @@ export const productionPhase: Phase = (draft, ctx) => {
     while (colony.queue.length > 0) {
       const head = colony.queue[0]!;
       const tile = colony.tiles[head.tile];
-      if (!tile || tile.building !== null || !CONTENT.terrain[tile.terrain].buildable) {
+      if (!tile || tile.building !== null || !isTerrainBuildable(tile.terrain, mods)) {
         colony.queue.shift();
         ctx.events.push({
           type: "BuildingCancelled",

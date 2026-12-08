@@ -4,6 +4,8 @@ import { generateGalaxy, placeHomes } from "./galaxy/generate";
 import { GALAXY_SIZES } from "./galaxy/tables";
 import type { Galaxy, GalaxySize, PlanetId, SystemId } from "./galaxy/types";
 import { Rng, type RngState } from "./rng";
+import { type EmpireModifiers, modifiersFor } from "./tech/modifiers";
+import type { ResearchState } from "./tech/research";
 
 export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
 
@@ -17,7 +19,7 @@ export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
  * history.
  */
 
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 
 export type EmpireId = string;
 
@@ -33,7 +35,9 @@ export interface EmpireStock {
 export interface Empire {
   id: EmpireId;
   name: string;
+  /** Research points not yet spent; the research queue draws on this. */
   stockpile: EmpireStock;
+  research: ResearchState;
   eliminated: boolean;
   homeSystemId: SystemId;
   homePlanetId: PlanetId;
@@ -87,6 +91,7 @@ export function createGame(setup: GameSetup): GameState {
     id: e.id,
     name: e.name,
     stockpile: { research: 0, influence: 0 },
+    research: { known: [], queue: [] },
     eliminated: false,
     homeSystemId: homes[i]!.systemId,
     homePlanetId: homes[i]!.planetId,
@@ -114,6 +119,11 @@ export function compareIds(a: string, b: string): number {
 
 export function findEmpire(state: GameState, id: EmpireId): Empire | undefined {
   return state.empires.find((e) => e.id === id);
+}
+
+/** The rule changes an empire's researched techs give it. */
+export function empireModifiers(empire: Empire): EmpireModifiers {
+  return modifiersFor(empire.research.known);
 }
 
 export function findColony(state: GameState, planetId: PlanetId): Colony | undefined {

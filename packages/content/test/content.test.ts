@@ -40,3 +40,45 @@ describe("content", () => {
     }
   });
 });
+
+describe("tech web", () => {
+  it("has techs in every branch and tier 1 entry points", () => {
+    const techs = Object.values(CONTENT.techs);
+    for (const branch of ["biology", "engineering", "physics", "society"]) {
+      expect(techs.some((t) => t.branch === branch && t.tier === 1 && t.prereqs.length === 0), branch).toBe(true);
+    }
+  });
+
+  it("rejects an unknown prereq", () => {
+    const bad = clone();
+    bad.techs.p_field.prereqs = ["nope"];
+    expect(() => loadContent(bad)).toThrow(/unknown prereq "nope"/);
+  });
+
+  it("rejects a prereq from the same or a later tier", () => {
+    const bad = clone();
+    bad.techs.b_soil.prereqs = ["b_vat"];
+    expect(() => loadContent(bad)).toThrow(/not in an earlier tier/);
+  });
+
+  it("rejects something unlocked by two techs", () => {
+    const bad = clone();
+    bad.techs.b_soil.unlocks.buildings = ["bio_vat"];
+    expect(() => loadContent(bad)).toThrow(/already unlocked/);
+  });
+
+  it("rejects unlocking an unknown part or a tech that does nothing", () => {
+    const bad = clone();
+    bad.techs.p_sensors.unlocks.parts = ["warp_cannon"];
+    expect(() => loadContent(bad)).toThrow(/unknown part "warp_cannon"/);
+    const empty = clone();
+    empty.techs.p_sensors.unlocks.parts = [];
+    expect(() => loadContent(empty)).toThrow(/does nothing/);
+  });
+
+  it("rejects making already-buildable terrain buildable", () => {
+    const bad = clone();
+    bad.techs.e_shaping.effects = [{ type: "terrainBuildable", terrain: "plain" }];
+    expect(() => loadContent(bad)).toThrow(/already buildable/);
+  });
+});

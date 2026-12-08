@@ -1,0 +1,77 @@
+{
+  "hull_small": {
+    "name": "Scout Hull",
+    "category": "hull",
+    "description": "A light frame with room for a few components."
+  },
+  "hull_medium": {
+    "name": "Frigate Hull",
+    "category": "hull",
+    "description": "A mid-sized frame balancing space and speed."
+  },
+  "hull_large": {
+    "name": "Capital Hull",
+    "category": "hull",
+    "description": "A massive keel with room for a full battery of systems."
+  },
+  "ion_drive": {
+    "name": "Ion Drive",
+    "category": "drive",
+    "description": "Slow but dependable lane propulsion."
+  },
+  "fusion_drive": {
+    "name": "Fusion Drive",
+    "category": "drive",
+    "description": "Faster lane transit on a contained fusion torch."
+  },
+  "fold_drive": {
+    "name": "Fold Drive",
+    "category": "drive",
+    "description": "Folds the lane itself to cut transit times sharply."
+  },
+  "pulse_laser": {
+    "name": "Pulse Laser",
+    "category": "weapon",
+    "description": "A basic short-range energy weapon."
+  },
+  "plasma_lance": {
+    "name": "Plasma Lance",
+    "category": "weapon",
+    "description": "A magnetically confined plasma jet that burns through armor."
+  },
+  "particle_beam": {
+    "name": "Particle Beam",
+    "category": "weapon",
+    "description": "A long-range accelerator weapon."
+  },
+  "deflector": {
+    "name": "Deflector",
+    "category": "shield",
+    "description": "A field that turns aside incoming fire."
+  },
+  "phase_shield": {
+    "name": "Phase Shield",
+    "category": "shield",
+    "description": "Shifts part of the hull out of phase to shed damage."
+  },
+  "armor_plate": {
+    "name": "Composite Armor",
+    "category": "armor",
+    "description": "Layered plating that soaks up hits."
+  },
+  "colony_pod": {
+    "name": "Colony Pod",
+    "category": "special",
+    "description": "Settlers and equipment to found a colony. Consumed on landing."
+  },
+  "scanner": {
+    "name": "Deep Scanner",
+    "category": "special",
+    "description": "Extends a ship's sensor range."
+  },
+  "troop_bay": {
+    "name": "Troop Bay",
+    "category": "special",
+    "description": "Carries ground forces for planetary invasion."
+  }
+}
