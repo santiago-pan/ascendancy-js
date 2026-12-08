@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CommandBatch } from "../src/commands";
 import { checksum, stableStringify } from "../src/hash";
 import { ReplayRecorder, runReplay } from "../src/replay";
-import { type GameSetup, createGame } from "../src/state";
+import { colonyYield } from "../src/colony/yield";
+import { type GameSetup, createGame, findColony } from "../src/state";
 import { type Phase, TURN_PHASES, resolveTurn } from "../src/turn";
 
 const setup: GameSetup = {
@@ -43,17 +44,11 @@ describe("resolveTurn", () => {
     expect(stableStringify(s0)).toBe(before);
   });
 
-  it("adds income to stockpiles in the production phase", () => {
+  it("pools each colony's research and influence into its empire's stockpile", () => {
     const s0 = createGame(setup);
+    const perTurn = colonyYield(findColony(s0, s0.empires[0]!.homePlanetId)!).total;
     const { state: s1 } = resolveTurn(s0, []);
-    const { state: s2 } = resolveTurn(s1, []);
-    const a = s2.empires[0]!;
-    expect(a.stockpile).toEqual({
-      food: a.income.food * 2,
-      industry: a.income.industry * 2,
-      research: a.income.research * 2,
-      influence: a.income.influence * 2,
-    });
+    expect(s1.empires[0]!.stockpile).toEqual({ research: perTurn.research, influence: perTurn.influence });
   });
 
   it("applies valid commands and reports invalid ones without applying them", () => {
@@ -82,7 +77,7 @@ describe("resolveTurn", () => {
   it("eliminated empires stop producing", () => {
     const s0 = createGame(setup);
     const { state } = resolveTurn(s0, [{ empireId: "c", commands: [{ type: "Resign" }] }]);
-    expect(state.empires.find((e) => e.id === "c")!.stockpile.food).toBe(0);
+    expect(state.empires.find((e) => e.id === "c")!.stockpile).toEqual({ research: 0, influence: 0 });
   });
 
   it("refuses two batches for one empire", () => {
@@ -137,6 +132,6 @@ describe("replays", () => {
   it("match the golden checksum (update only when rules change on purpose)", () => {
     const { state } = runReplay({ setup, turns: orders });
     expect(state.turn).toBe(51);
-    expect(checksum(state)).toMatchInlineSnapshot(`"bd7c19b0"`);
+    expect(checksum(state)).toMatchInlineSnapshot(`"38a60c3b"`);
   });
 });

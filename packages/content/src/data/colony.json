@@ -1,0 +1,14 @@
+{
+  "foodPerPop": 1,
+  "growthBase": 6,
+  "growthPerPop": 3,
+  "minPopulation": 1,
+  "startingPopulation": 3,
+  "coreBuilding": "core",
+  "homeworldLayout": [
+    { "building": "grow_dome", "q": 1, "r": -1 },
+    { "building": "forge", "q": -1, "r": 1 },
+    { "building": "spire", "q": 1, "r": 0 },
+    { "building": "dwelling", "q": 0, "r": -1 }
+  ]
+}

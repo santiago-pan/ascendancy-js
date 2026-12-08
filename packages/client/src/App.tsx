@@ -1,27 +1,58 @@
-import { type GameState, type PlanetId, type SystemId, createGame } from "@game/sim";
+import {
+  type Command,
+  type GameState,
+  type PlanetId,
+  type SystemId,
+  type TurnEvent,
+  applyOrders,
+  createGame,
+  resolveTurn,
+} from "@game/sim";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PLAYER_ID } from "./game/player";
 import { type GameConfig, defaultConfig, readHash, toSetup, writeHash } from "./game/setup";
 import { type Mode, Viewport } from "./render/Viewport";
+import { ColonyScreen } from "./ui/colony/ColonyScreen";
 import { EmpireLegend } from "./ui/EmpireLegend";
+import { EventLog } from "./ui/EventLog";
 import { SystemHeader, SystemInterior } from "./ui/SystemInterior";
 import { SystemPanel } from "./ui/SystemPanel";
 import { TopBar } from "./ui/TopBar";
+import { TurnBar } from "./ui/TurnBar";
 
 export function App() {
   const [config, setConfig] = useState<GameConfig>(() => readHash(location.hash) ?? defaultConfig());
-  const game: GameState = useMemo(() => createGame(toSetup(config)), [config]);
+  /** The game as generated. The galaxy and homes never change in play, so the 3D views key off this. */
+  const world: GameState = useMemo(() => createGame(toSetup(config)), [config]);
+
+  const [game, setGame] = useState<GameState>(world);
+  /** Orders the player has given this turn. They take effect when the turn ends. */
+  const [pending, setPending] = useState<Command[]>([]);
+  const [report, setReport] = useState<{ turn: number; events: TurnEvent[] } | null>(null);
+
+  /** What the player sees: the committed game with this turn's orders applied. */
+  const view = useMemo(
+    () => (pending.length === 0 ? game : applyOrders(game, [{ empireId: PLAYER_ID, commands: pending }]).state),
+    [game, pending],
+  );
+
   const [mode, setMode] = useState<Mode>({ kind: "map" });
   const [selectedSystem, setSelectedSystem] = useState<SystemId | null>(null);
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetId | null>(null);
+  const [colonyPlanet, setColonyPlanet] = useState<PlanetId | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
 
   // A new cluster resets everything and is written to the URL so it can be shared or reloaded.
   useEffect(() => {
     history.replaceState(null, "", writeHash(config));
+    setGame(world);
+    setPending([]);
+    setReport(null);
     setMode({ kind: "map" });
     setSelectedSystem(null);
     setSelectedPlanet(null);
-  }, [config]);
+    setColonyPlanet(null);
+  }, [config, world]);
 
   const enterSystem = useCallback((id: SystemId, planet: PlanetId | null = null) => {
     setSelectedSystem(id);
@@ -34,24 +65,43 @@ export function App() {
     setSelectedPlanet(null);
   }, []);
 
+  const openColony = useCallback(
+    (planetId: PlanetId) => {
+      const systemId = game.galaxy.planets[planetId]!.systemId;
+      enterSystem(systemId, planetId);
+      setColonyPlanet(planetId);
+    },
+    [game, enterSystem],
+  );
+
+  const issue = useCallback((command: Command) => setPending((p) => [...p, command]), []);
+
+  const endTurn = useCallback(() => {
+    const result = resolveTurn(game, [{ empireId: PLAYER_ID, commands: pending }]);
+    setGame(result.state);
+    setPending([]);
+    setReport({ turn: game.turn, events: result.events.filter((e) => e.empireId === PLAYER_ID) });
+  }, [game, pending]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === "Escape") {
-        if (mode.kind === "system") backToMap();
+        if (colonyPlanet !== null) setColonyPlanet(null);
+        else if (mode.kind === "system") backToMap();
         else setSelectedSystem(null);
-      } else if (e.key === "Enter" && mode.kind === "map" && selectedSystem !== null) {
+      } else if (e.key === "Enter" && mode.kind === "map" && selectedSystem !== null && colonyPlanet === null) {
         enterSystem(selectedSystem);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, enterSystem, backToMap]);
+  }, [mode, selectedSystem, colonyPlanet, enterSystem, backToMap]);
 
   return (
     <div className="app">
       <Viewport
-        game={game}
+        game={world}
         mode={mode}
         selectedSystem={selectedSystem}
         selectedPlanet={selectedPlanet}
@@ -64,10 +114,10 @@ export function App() {
       {mode.kind === "map" ? (
         <>
           <TopBar config={config} onConfig={setConfig} autoRotate={autoRotate} onAutoRotate={setAutoRotate} />
-          <EmpireLegend game={game} onSelectSystem={setSelectedSystem} />
+          <EmpireLegend game={view} onSelectSystem={setSelectedSystem} onOpenColony={openColony} />
           {selectedSystem !== null && (
             <SystemPanel
-              game={game}
+              game={view}
               systemId={selectedSystem}
               onSelectSystem={setSelectedSystem}
               onEnter={enterSystem}
@@ -78,16 +128,38 @@ export function App() {
         </>
       ) : (
         <>
-          <SystemHeader game={game} systemId={mode.systemId} onBack={backToMap} />
+          <SystemHeader game={view} systemId={mode.systemId} onBack={backToMap} />
           <SystemInterior
-            game={game}
+            game={view}
             systemId={mode.systemId}
             selectedPlanet={selectedPlanet}
             onSelectPlanet={setSelectedPlanet}
+            onOpenColony={setColonyPlanet}
           />
           <div className="hint">Drag to rotate · Scroll to zoom · Click a planet for details · Esc to return</div>
         </>
       )}
+
+      {colonyPlanet !== null && (
+        <ColonyScreen game={view} planetId={colonyPlanet} onCommand={issue} onClose={() => setColonyPlanet(null)} />
+      )}
+
+      {report && colonyPlanet === null && (
+        <EventLog
+          game={view}
+          turn={report.turn}
+          events={report.events}
+          onOpenColony={openColony}
+          onClose={() => setReport(null)}
+        />
+      )}
+
+      <TurnBar
+        game={view}
+        pendingCount={pending.length}
+        onUndo={() => setPending((p) => p.slice(0, -1))}
+        onEndTurn={endTurn}
+      />
     </div>
   );
 }

@@ -4,28 +4,9 @@ export type SystemId = number;
 export type PlanetId = number;
 export type LaneId = number;
 
-export type GalaxySize = "small" | "medium" | "large";
-
-/** Spectral class, coolest to hottest. */
-export type StarClass = "M" | "K" | "G" | "F" | "A" | "B";
-
-export type PlanetSize = "tiny" | "small" | "medium" | "large" | "huge";
-
-export type PlanetKind =
-  | "terran"
-  | "ocean"
-  | "jungle"
-  | "arid"
-  | "desert"
-  | "tundra"
-  | "ice"
-  | "barren"
-  | "volcanic"
-  | "toxic"
-  | "gas";
-
-/** Where an orbit sits relative to the star's temperate band. */
-export type OrbitZone = "hot" | "temperate" | "cold";
+// The vocabulary (sizes, classes, kinds, zones) is defined by the content package.
+export type { GalaxySize, OrbitZone, PlanetKind, PlanetSize, StarClass } from "@game/content";
+import type { OrbitZone, PlanetKind, PlanetSize, StarClass, GalaxySize } from "@game/content";
 
 /** Integer coordinates, so distances are exact on every platform. */
 export interface Vec3 {

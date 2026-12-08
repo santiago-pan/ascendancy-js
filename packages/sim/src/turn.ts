@@ -1,18 +1,30 @@
+import type { BuildingId } from "@game/content";
+import { growthPhase, productionPhase } from "./colony/phases";
+import type { ColonyYield } from "./colony/yield";
 import { type Command, type CommandBatch, applyCommand, validateCommand } from "./commands";
+import type { PlanetId } from "./galaxy/types";
 import { cloneData } from "./hash";
 import { Rng } from "./rng";
-import { type EmpireId, type GameState, RESOURCE_KEYS, compareIds } from "./state";
+import { type EmpireId, type GameState, compareIds } from "./state";
+
+export { growthPhase, productionPhase };
 
 /** Things that happened during a turn, for the UI and the log. Plain data. */
 export type TurnEvent =
   | { type: "CommandRejected"; empireId: EmpireId; command: Command; reason: string }
   | { type: "EmpireRenamed"; empireId: EmpireId; name: string }
-  | { type: "EmpireResigned"; empireId: EmpireId };
+  | { type: "EmpireResigned"; empireId: EmpireId }
+  | { type: "BuildingCompleted"; empireId: EmpireId; planetId: PlanetId; building: BuildingId; tile: number }
+  | { type: "BuildingCancelled"; empireId: EmpireId; planetId: PlanetId; building: BuildingId; tile: number }
+  | { type: "ColonyGrew"; empireId: EmpireId; planetId: PlanetId; population: number }
+  | { type: "ColonyStarved"; empireId: EmpireId; planetId: PlanetId; population: number };
 
 export interface TurnContext {
   /** The single RNG stream for this turn. Phases must draw only from this. */
   rng: Rng;
   events: TurnEvent[];
+  /** Each colony's yield, computed once in production and reused by later phases. */
+  colonyYields: Map<PlanetId, ColonyYield>;
 }
 
 /** A phase mutates the draft state. It must be deterministic given (draft, ctx.rng). */
@@ -43,18 +55,9 @@ export const ordersPhase = (batches: readonly CommandBatch[]): Phase => (draft, 
   }
 };
 
-/** Add each active empire's income to its stockpile. */
-export const productionPhase: Phase = (draft) => {
-  for (const empire of draft.empires) {
-    if (empire.eliminated) continue;
-    for (const key of RESOURCE_KEYS) empire.stockpile[key] += empire.income[key];
-  }
-};
-
 // Phases that arrive in later milestones. They're listed here so the order is
 // fixed from the start; each is a no-op until its milestone fills it in.
 export const researchPhase: Phase = () => {}; // M4
-export const growthPhase: Phase = () => {}; // M3
 export const movementPhase: Phase = () => {}; // M5
 export const combatPhase: Phase = () => {}; // M6
 export const diplomacyPhase: Phase = () => {}; // M8
@@ -71,6 +74,31 @@ export const TURN_PHASES: readonly Phase[] = [
   eventsPhase,
 ];
 
+function checkBatches(batches: readonly CommandBatch[]): void {
+  const seen = new Set<EmpireId>();
+  for (const b of batches) {
+    if (seen.has(b.empireId)) throw new Error(`more than one batch for empire "${b.empireId}"`);
+    seen.add(b.empireId);
+  }
+}
+
+function newContext(draft: GameState): TurnContext {
+  return { rng: Rng.fromState(draft.rng), events: [], colonyYields: new Map() };
+}
+
+/**
+ * Apply orders without resolving the turn. The client uses this to show the
+ * effect of orders the player has given but not yet ended the turn on; it runs
+ * exactly the same validation as resolveTurn.
+ */
+export function applyOrders(state: GameState, batches: readonly CommandBatch[]): TurnResult {
+  checkBatches(batches);
+  const draft = cloneData(state);
+  const ctx = newContext(draft);
+  ordersPhase(batches)(draft, ctx);
+  return { state: draft, events: ctx.events };
+}
+
 /**
  * Resolve one turn. Pure: the input state is not modified.
  * Every empire submits at most one batch; empires that submit nothing just pass.
@@ -80,14 +108,9 @@ export function resolveTurn(
   batches: readonly CommandBatch[],
   phases: readonly Phase[] = TURN_PHASES,
 ): TurnResult {
-  const seen = new Set<EmpireId>();
-  for (const b of batches) {
-    if (seen.has(b.empireId)) throw new Error(`resolveTurn: more than one batch for empire "${b.empireId}"`);
-    seen.add(b.empireId);
-  }
-
+  checkBatches(batches);
   const draft = cloneData(state);
-  const ctx: TurnContext = { rng: Rng.fromState(draft.rng), events: [] };
+  const ctx = newContext(draft);
 
   ordersPhase(batches)(draft, ctx);
   for (const phase of phases) phase(draft, ctx);

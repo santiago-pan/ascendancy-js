@@ -1,0 +1,20 @@
+import buildings from "./data/buildings.json";
+import colony from "./data/colony.json";
+import galaxy from "./data/galaxy.json";
+import surfaces from "./data/surfaces.json";
+import terrain from "./data/terrain.json";
+import { type Content, ContentSchema, validateReferences } from "./schema";
+
+export * from "./schema";
+
+/** Parse and check raw content. Throws with every problem listed. */
+export function loadContent(raw: unknown): Content {
+  const parsed = ContentSchema.safeParse(raw);
+  if (!parsed.success) throw new Error(`Invalid content:\n${parsed.error.message}`);
+  const problems = validateReferences(parsed.data);
+  if (problems.length > 0) throw new Error(`Invalid content:\n- ${problems.join("\n- ")}`);
+  return parsed.data;
+}
+
+/** The game's content, validated once at load. Treat as read-only. */
+export const CONTENT: Content = loadContent({ galaxy, terrain, surfaces, buildings, colony });

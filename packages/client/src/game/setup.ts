@@ -26,7 +26,10 @@ export function toSetup(config: GameConfig): GameSetup {
   return {
     seed: config.seed,
     galaxySize: config.size,
-    empires: Array.from({ length: config.empires }, (_, i) => ({ id: `e${i + 1}`, name: `Empire ${i + 1}` })),
+    empires: Array.from({ length: config.empires }, (_, i) => ({
+      id: `e${i + 1}`,
+      name: i === 0 ? "Your Empire" : `Empire ${i + 1}`,
+    })),
   };
 }
 

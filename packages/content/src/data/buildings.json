@@ -1,0 +1,71 @@
+{
+  "core": {
+    "name": "Colony Core",
+    "description": "The colony's administrative heart. Houses settlers and produces a little of everything.",
+    "cost": 0,
+    "workers": 0,
+    "housing": 4,
+    "output": { "food": 2, "industry": 2, "research": 1, "influence": 1 },
+    "adjacency": [],
+    "buildable": false,
+    "staffingPriority": 0
+  },
+  "dwelling": {
+    "name": "Dwelling Stack",
+    "description": "Stacked living quarters. Raises the population cap.",
+    "cost": 30,
+    "workers": 0,
+    "housing": 3,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 0
+  },
+  "grow_dome": {
+    "name": "Grow Dome",
+    "description": "Sealed agriculture. Domes share water and light, so they do better in fields.",
+    "cost": 20,
+    "workers": 1,
+    "housing": 0,
+    "output": { "food": 3 },
+    "adjacency": [{ "neighbor": "grow_dome", "bonus": { "food": 1 } }],
+    "buildable": true,
+    "staffingPriority": 1
+  },
+  "forge": {
+    "name": "Forge",
+    "description": "Heavy fabrication. Forges feed each other, and run best close to the core's power plant.",
+    "cost": 25,
+    "workers": 1,
+    "housing": 0,
+    "output": { "industry": 3 },
+    "adjacency": [
+      { "neighbor": "forge", "bonus": { "industry": 1 } },
+      { "neighbor": "core", "bonus": { "industry": 1 } }
+    ],
+    "buildable": true,
+    "staffingPriority": 2
+  },
+  "spire": {
+    "name": "Research Spire",
+    "description": "Sensor arrays and laboratories. Spires network into a campus.",
+    "cost": 30,
+    "workers": 1,
+    "housing": 0,
+    "output": { "research": 3 },
+    "adjacency": [{ "neighbor": "spire", "bonus": { "research": 1 } }],
+    "buildable": true,
+    "staffingPriority": 3
+  },
+  "assembly": {
+    "name": "Assembly Hall",
+    "description": "Where colonists debate and petition. Draws strength from the homes around it.",
+    "cost": 30,
+    "workers": 1,
+    "housing": 0,
+    "output": { "influence": 2 },
+    "adjacency": [{ "neighbor": "dwelling", "bonus": { "influence": 1 } }],
+    "buildable": true,
+    "staffingPriority": 4
+  }
+}

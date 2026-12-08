@@ -1,0 +1,344 @@
+import { type BuildingId, CONTENT, RESOURCE_IDS } from "@game/content";
+import {
+  type Colony,
+  type ColonyYield,
+  type Command,
+  type GameState,
+  type PlanetId,
+  type Tile,
+  colonyYield,
+  findColony,
+  generateSurface,
+  freeWorkers,
+  placementGain,
+  validateCommand,
+} from "@game/sim";
+import { useEffect, useMemo, useState } from "react";
+import { PLAYER_ID } from "../../game/player";
+import { RESOURCE_STYLE, buildingStyle, capitalize, empireColor, hex } from "../../render/palette";
+import { HexMap, formatDelta } from "./HexMap";
+
+interface Props {
+  /** The preview state: committed game plus this turn's pending orders. */
+  game: GameState;
+  planetId: PlanetId;
+  onCommand(command: Command): void;
+  onClose(): void;
+}
+
+const BUILDABLE = Object.entries(CONTENT.buildings).filter(([, b]) => b.buildable);
+
+/**
+ * A planet's surface. For the player's own colony it's the build screen; for
+ * anything else it's a read-only survey.
+ */
+export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
+  const planet = game.galaxy.planets[planetId]!;
+  const colony = findColony(game, planetId) ?? null;
+  const mine = colony?.empireId === PLAYER_ID;
+  const surface: Tile[] | null = useMemo(
+    () => colony?.tiles ?? generateSurface(game.seed, planet),
+    [colony, game.seed, planet],
+  );
+  const yields = useMemo(() => (colony ? colonyYield(colony) : null), [colony]);
+
+  const [brush, setBrush] = useState<BuildingId | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+
+  // Esc drops the brush first; only then does the app's handler close the screen.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && (brush !== null || selected !== null)) {
+        e.stopImmediatePropagation();
+        setBrush(null);
+        setSelected(null);
+      }
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [brush, selected]);
+
+  const queueCommand = (tile: number, building: BuildingId): Command => ({
+    type: "QueueBuilding",
+    planetId,
+    building,
+    tile,
+  });
+
+  const brushPreview = useMemo(() => {
+    if (!brush || hovered === null || !colony) return null;
+    const check = validateCommand(game, PLAYER_ID, queueCommand(hovered, brush));
+    if (!check.ok) return { ok: false, delta: null, reason: check.reason };
+    return { ok: true, delta: placementGain(colony, hovered, brush), reason: "" };
+  }, [brush, hovered, colony, game]);
+
+  const onTileClick = (i: number) => {
+    if (mine && brush) {
+      const cmd = queueCommand(i, brush);
+      if (validateCommand(game, PLAYER_ID, cmd).ok) onCommand(cmd);
+      return;
+    }
+    setSelected(selected === i ? null : i);
+  };
+
+  const owner = colony ? game.empires.findIndex((e) => e.id === colony.empireId) : -1;
+
+  return (
+    <div className="colony-screen">
+      <header className="colony-header panel">
+        <button onClick={onClose}>
+          ← Back <kbd>Esc</kbd>
+        </button>
+        <div>
+          <div className="brand">{planet.name}</div>
+          <div className="muted small">
+            {capitalize(planet.size)} {planet.kind === "gas" ? "gas giant" : planet.kind}
+            {owner >= 0 && (
+              <>
+                {" · "}
+                <span style={{ color: hex(empireColor(owner)) }}>{game.empires[owner]!.name}</span>
+              </>
+            )}
+            {!colony && surface && " · unsettled"}
+          </div>
+        </div>
+        {colony && yields && <ColonyStats colony={colony} yields={yields} />}
+      </header>
+
+      {!surface ? (
+        <div className="colony-empty panel">Gas giants have no surface to settle.</div>
+      ) : (
+        <div className="colony-body">
+          <div className="colony-map panel">
+            <HexMap
+              radius={colony?.radius ?? Math.round((Math.sqrt(12 * surface.length - 3) - 3) / 6)}
+              tiles={surface}
+              yields={yields}
+              queue={colony?.queue ?? []}
+              selected={selected}
+              hovered={hovered}
+              brush={mine ? brush : null}
+              brushPreview={brushPreview}
+              onHover={setHovered}
+              onClick={onTileClick}
+            />
+            <TerrainLegend />
+          </div>
+
+          <aside className="colony-side panel">
+            {mine && colony && yields ? (
+              <>
+                <h3>Build</h3>
+                <ul className="build-list">
+                  {BUILDABLE.map(([id, b]) => (
+                    <li key={id}>
+                      <button
+                        className={`build-item ${brush === id ? "active" : ""}`}
+                        onClick={() => {
+                          setBrush(brush === id ? null : id);
+                          setSelected(null);
+                        }}
+                      >
+                        <span className="build-glyph" style={{ background: buildingStyle(id).color }}>
+                          {buildingStyle(id).code}
+                        </span>
+                        <span className="build-name">{b.name}</span>
+                        <span className="muted small build-cost">{b.cost} ind</span>
+                        <span className="small build-stats">
+                          {formatDelta(b.output) || "No output"}
+                          {b.housing > 0 && ` · +${b.housing} housing`}
+                          {b.workers > 0 && ` · ${b.workers} worker`}
+                        </span>
+                        {b.adjacency.length > 0 && (
+                          <span className="muted small build-adj">
+                            {b.adjacency
+                              .map(
+                                (a) =>
+                                  `${formatDelta(a.bonus)} per adjacent ${CONTENT.buildings[a.neighbor]?.name ?? a.neighbor}`,
+                              )
+                              .join("; ")}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {brush && (
+                  <p className="brush-hint small">
+                    {hovered === null || !brushPreview
+                      ? `Click a tile to queue a ${CONTENT.buildings[brush]!.name}. Esc to stop.`
+                      : brushPreview.ok
+                        ? `Here: ${formatDelta(brushPreview.delta!) || "no output"} once staffed.${
+                            CONTENT.buildings[brush]!.workers > freeWorkers(colony)
+                              ? " No free worker right now: it will need the population to grow, or take a worker from another building."
+                              : ""
+                          }`
+                        : `Can't build here: ${brushPreview.reason}`}
+                  </p>
+                )}
+                <QueuePanel colony={colony} yields={yields} onCancel={(index) => onCommand({ type: "CancelQueued", planetId, index })} />
+              </>
+            ) : (
+              <p className="muted small">
+                {colony ? "Another empire's colony." : "Unsettled. Colony ships arrive in M5."}
+              </p>
+            )}
+
+            {selected !== null && surface[selected] && (
+              <TileDetails
+                tile={surface[selected]!}
+                index={selected}
+                yields={yields}
+                canDemolish={mine}
+                onDemolish={() => {
+                  onCommand({ type: "Demolish", planetId, tile: selected });
+                  setSelected(null);
+                }}
+              />
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ColonyStats({ colony, yields }: { colony: Colony; yields: ColonyYield }) {
+  const growthPct = Math.min(100, Math.round((colony.foodStore / yields.growthCost) * 100));
+  const full = colony.population >= yields.housing;
+  return (
+    <div className="colony-stats">
+      <div className="stat">
+        <span className="muted small">Population</span>
+        <strong>
+          {colony.population} / {yields.housing}
+        </strong>
+        <div className="bar" title={`${colony.foodStore} / ${yields.growthCost} food towards the next point`}>
+          <div className="bar-fill" style={{ width: `${growthPct}%`, background: RESOURCE_STYLE.food.color }} />
+        </div>
+        <span className="muted tiny">{full ? "housing full" : yields.netFood < 0 ? "starving" : `growth ${growthPct}%`}</span>
+      </div>
+      <div className="stat">
+        <span className="muted small">Workers</span>
+        <strong>
+          {yields.employed} / {yields.jobs}
+        </strong>
+        <span className="muted tiny">{yields.jobs > yields.employed ? `${yields.jobs - yields.employed} idle jobs` : "all staffed"}</span>
+      </div>
+      {RESOURCE_IDS.map((k) => (
+        <div className="stat" key={k}>
+          <span className="small" style={{ color: RESOURCE_STYLE[k].color }}>
+            {RESOURCE_STYLE[k].label}
+          </span>
+          <strong>
+            {k === "food" ? `${yields.netFood >= 0 ? "+" : ""}${yields.netFood}` : `+${yields.total[k]}`}
+          </strong>
+          {k === "food" && <span className="muted tiny">{yields.total.food} − {yields.foodUpkeep} eaten</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QueuePanel({ colony, yields, onCancel }: { colony: Colony; yields: ColonyYield; onCancel(i: number): void }) {
+  const industry = yields.total.industry;
+  let cumulative = -colony.progress;
+  return (
+    <>
+      <h3>Construction queue</h3>
+      {colony.queue.length === 0 ? (
+        <p className="muted small">Empty. Industry with nothing to build is lost.</p>
+      ) : (
+        <ol className="queue">
+          {colony.queue.map((q, i) => {
+            const cost = CONTENT.buildings[q.building]!.cost;
+            cumulative += cost;
+            const eta = industry > 0 ? Math.max(1, Math.ceil(cumulative / industry)) : Infinity;
+            const pct = i === 0 ? Math.min(100, Math.round((colony.progress / cost) * 100)) : 0;
+            return (
+              <li key={`${q.tile}-${i}`}>
+                <span className="build-glyph small" style={{ background: buildingStyle(q.building).color }}>
+                  {buildingStyle(q.building).code}
+                </span>
+                <span className="queue-name">
+                  {CONTENT.buildings[q.building]!.name}
+                  <div className="bar">
+                    <div className="bar-fill" style={{ width: `${pct}%`, background: RESOURCE_STYLE.industry.color }} />
+                  </div>
+                </span>
+                <span className="muted small">{eta === Infinity ? "never" : `${eta} turn${eta === 1 ? "" : "s"}`}</span>
+                <button className="link cancel" onClick={() => onCancel(i)} aria-label="Cancel">
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </>
+  );
+}
+
+function TileDetails(p: {
+  tile: Tile;
+  index: number;
+  yields: ColonyYield | null;
+  canDemolish: boolean;
+  onDemolish(): void;
+}) {
+  const terrain = CONTENT.terrain[p.tile.terrain];
+  const ty = p.yields?.tiles[p.index] ?? null;
+  const def = p.tile.building ? CONTENT.buildings[p.tile.building] : null;
+  return (
+    <section className="tile-details">
+      <h3>Tile</h3>
+      <div>
+        <strong>{terrain.name}</strong> <span className="muted small">{terrain.description}</span>
+      </div>
+      {def && (
+        <>
+          <div className="tile-building">
+            <span className="build-glyph small" style={{ background: buildingStyle(p.tile.building!).color }}>
+              {buildingStyle(p.tile.building!).code}
+            </span>
+            <strong>{def.name}</strong>
+            {ty && !ty.staffed && <span className="idle-tag">idle: no worker</span>}
+          </div>
+          <p className="muted small">{def.description}</p>
+          {ty && (
+            <dl className="breakdown">
+              <dt>Base</dt>
+              <dd>{formatDelta(ty.base) || "—"}</dd>
+              <dt>Terrain</dt>
+              <dd>{formatDelta(ty.terrain) || "—"}</dd>
+              <dt>Adjacency</dt>
+              <dd>{formatDelta(ty.adjacency) || "—"}</dd>
+              <dt>Producing</dt>
+              <dd>{formatDelta(ty.output) || "nothing"}</dd>
+            </dl>
+          )}
+          {p.canDemolish && p.tile.building !== CONTENT.colony.coreBuilding && (
+            <button className="danger" onClick={p.onDemolish}>
+              Demolish
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TerrainLegend() {
+  return (
+    <ul className="terrain-legend">
+      {Object.entries(CONTENT.terrain).map(([id, t]) => (
+        <li key={id} title={t.description}>
+          <span className={`terrain-swatch t-${id}`} />
+          {t.name}
+          {formatDelta(t.bonus) && <span className="muted"> ({formatDelta(t.bonus)})</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}

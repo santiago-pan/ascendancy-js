@@ -1,4 +1,4 @@
-import type { GameState, Planet } from "@game/sim";
+import { type GameState, type Planet, findColony } from "@game/sim";
 import { PLANET_COLORS, STAR_CLASS_LABEL, STAR_COLORS, ZONE_LABEL, capitalize, empireColor, hex } from "../render/palette";
 
 export function StarBadge({ starClass }: { starClass: keyof typeof STAR_COLORS }) {
@@ -18,6 +18,7 @@ export function homeOwner(game: GameState, planetId: number) {
 
 export function PlanetRow({ game, planet }: { game: GameState; planet: Planet }) {
   const owner = homeOwner(game, planet.id);
+  const colony = findColony(game, planet.id);
   return (
     <>
       <span className="planet-dot" style={{ background: hex(PLANET_COLORS[planet.kind]) }} />
@@ -27,7 +28,7 @@ export function PlanetRow({ game, planet }: { game: GameState; planet: Planet })
       </span>
       {owner && (
         <span className="home-tag" style={{ borderColor: hex(owner.color), color: hex(owner.color) }}>
-          Home
+          Home{colony ? ` · ${colony.population} pop` : ""}
         </span>
       )}
     </>

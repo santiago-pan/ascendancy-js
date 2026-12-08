@@ -1,0 +1,15 @@
+{
+  "radiusBySize": { "tiny": 1, "small": 2, "medium": 3, "large": 4, "huge": 5 },
+  "terrainByKind": {
+    "terran": [["plain", 50], ["fertile", 22], ["ore", 8], ["anomaly", 4], ["relic", 4], ["rough", 12]],
+    "ocean": [["plain", 40], ["fertile", 30], ["ore", 4], ["anomaly", 6], ["relic", 4], ["rough", 16]],
+    "jungle": [["plain", 35], ["fertile", 30], ["ore", 5], ["anomaly", 8], ["relic", 6], ["rough", 16]],
+    "arid": [["plain", 50], ["fertile", 8], ["ore", 14], ["anomaly", 6], ["relic", 6], ["rough", 16]],
+    "desert": [["plain", 45], ["fertile", 4], ["ore", 16], ["anomaly", 6], ["relic", 9], ["rough", 20]],
+    "tundra": [["plain", 45], ["fertile", 8], ["ore", 12], ["anomaly", 8], ["relic", 5], ["rough", 22]],
+    "ice": [["plain", 40], ["fertile", 2], ["ore", 10], ["anomaly", 16], ["relic", 4], ["rough", 28]],
+    "barren": [["plain", 45], ["ore", 22], ["anomaly", 8], ["relic", 3], ["rough", 22]],
+    "volcanic": [["plain", 30], ["ore", 30], ["anomaly", 10], ["relic", 2], ["rough", 28]],
+    "toxic": [["plain", 38], ["fertile", 4], ["ore", 12], ["anomaly", 18], ["relic", 3], ["rough", 25]]
+  }
+}

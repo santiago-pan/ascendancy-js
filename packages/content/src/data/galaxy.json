@@ -1,0 +1,28 @@
+{
+  "sizes": {
+    "small": { "systems": 24, "radius": 600, "minSpacing": 150, "maxEmpires": 4 },
+    "medium": { "systems": 48, "radius": 800, "minSpacing": 160, "maxEmpires": 6 },
+    "large": { "systems": 96, "radius": 1000, "minSpacing": 165, "maxEmpires": 8 }
+  },
+  "verticalFlattening": 0.45,
+  "maxOrbit": 7,
+  "starClasses": [
+    { "class": "M", "weight": 30, "minPlanets": 1, "maxPlanets": 4, "temperate": [1, 2] },
+    { "class": "K", "weight": 22, "minPlanets": 1, "maxPlanets": 5, "temperate": [2, 3] },
+    { "class": "G", "weight": 18, "minPlanets": 2, "maxPlanets": 6, "temperate": [3, 4] },
+    { "class": "F", "weight": 12, "minPlanets": 2, "maxPlanets": 6, "temperate": [3, 5] },
+    { "class": "A", "weight": 10, "minPlanets": 1, "maxPlanets": 5, "temperate": [4, 5] },
+    { "class": "B", "weight": 8, "minPlanets": 1, "maxPlanets": 4, "temperate": [5, 6] }
+  ],
+  "planetKindsByZone": {
+    "hot": [["volcanic", 3], ["barren", 3], ["desert", 3], ["toxic", 2], ["arid", 1], ["gas", 1]],
+    "temperate": [
+      ["terran", 3], ["ocean", 2], ["jungle", 2], ["arid", 2], ["desert", 1],
+      ["tundra", 1], ["barren", 1], ["toxic", 1], ["gas", 1]
+    ],
+    "cold": [["gas", 4], ["ice", 3], ["tundra", 2], ["barren", 2], ["toxic", 1]]
+  },
+  "planetSizes": [["tiny", 1], ["small", 3], ["medium", 4], ["large", 2], ["huge", 1]],
+  "gasGiantSizes": [["large", 2], ["huge", 1]],
+  "extraLanes": { "chance": 0.3, "maxDegree": 4, "maxLength": 2.5 }
+}

@@ -1,3 +1,4 @@
+import type { ResourceId, TerrainId } from "@game/content";
 import type { OrbitZone, PlanetKind, PlanetSize, StarClass } from "@game/sim";
 
 /** Sim coordinates (±1000) → scene units (±10). */
@@ -60,4 +61,37 @@ export function hex(color: number): string {
 
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// ---------- colony screen ----------
+
+
+export const TERRAIN_COLORS: Record<TerrainId, string> = {
+  plain: "#3d4a5c",
+  fertile: "#3b7a4b",
+  ore: "#8a5636",
+  anomaly: "#2a7a8a",
+  relic: "#71519a",
+  rough: "#20242c",
+};
+
+export const RESOURCE_STYLE: Record<ResourceId, { label: string; short: string; color: string }> = {
+  food: { label: "Food", short: "F", color: "#7bd389" },
+  industry: { label: "Industry", short: "I", color: "#f29e4c" },
+  research: { label: "Research", short: "R", color: "#6cb4ff" },
+  influence: { label: "Influence", short: "Inf", color: "#c49bff" },
+};
+
+/** Map-glyph colour and two-letter code per building. Unknown buildings fall back to grey. */
+const BUILDING_STYLE: Record<string, { color: string; code: string }> = {
+  core: { color: "#e8c15a", code: "CC" },
+  dwelling: { color: "#cfd8e6", code: "DW" },
+  grow_dome: { color: "#7bd389", code: "GD" },
+  forge: { color: "#f29e4c", code: "FG" },
+  spire: { color: "#6cb4ff", code: "RS" },
+  assembly: { color: "#c49bff", code: "AH" },
+};
+
+export function buildingStyle(id: string): { color: string; code: string } {
+  return BUILDING_STYLE[id] ?? { color: "#9aa4b5", code: id.slice(0, 2).toUpperCase() };
 }

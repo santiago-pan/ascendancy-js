@@ -1,0 +1,8 @@
+{
+  "plain": { "name": "Plain", "description": "Open ground. Anything can be built here.", "buildable": true, "bonus": {} },
+  "fertile": { "name": "Fertile basin", "description": "Rich soil and water. Boosts food.", "buildable": true, "bonus": { "food": 2 } },
+  "ore": { "name": "Ore seam", "description": "Shallow metal deposits. Boosts industry.", "buildable": true, "bonus": { "industry": 2 } },
+  "anomaly": { "name": "Anomaly", "description": "Strange readings worth studying. Boosts research.", "buildable": true, "bonus": { "research": 2 } },
+  "relic": { "name": "Relic site", "description": "Remains of an older civilisation. Boosts influence.", "buildable": true, "bonus": { "influence": 2 } },
+  "rough": { "name": "Rough ground", "description": "Too broken to build on.", "buildable": false, "bonus": {} }
+}

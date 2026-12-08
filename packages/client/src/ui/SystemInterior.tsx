@@ -1,4 +1,5 @@
-import type { GameState, PlanetId, SystemId } from "@game/sim";
+import { type GameState, type PlanetId, type SystemId, canSettle, findColony } from "@game/sim";
+import { PLAYER_ID } from "../game/player";
 import { PLANET_COLORS, ZONE_LABEL, capitalize, hex } from "../render/palette";
 import { PlanetRow, StarBadge, homeOwner } from "./common";
 
@@ -20,9 +21,10 @@ interface Props {
   systemId: SystemId;
   selectedPlanet: PlanetId | null;
   onSelectPlanet(id: PlanetId | null): void;
+  onOpenColony(id: PlanetId): void;
 }
 
-export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet }: Props) {
+export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet, onOpenColony }: Props) {
   const { galaxy } = game;
   const system = galaxy.systems[systemId]!;
   const planet = selectedPlanet === null ? null : galaxy.planets[selectedPlanet]!;
@@ -66,7 +68,24 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet 
               </>
             )}
           </dl>
-          <p className="muted small">Surfaces and colonies arrive in M3.</p>
+          {(() => {
+            const colony = findColony(game, planet.id);
+            if (colony?.empireId === PLAYER_ID) {
+              return (
+                <button className="primary" onClick={() => onOpenColony(planet.id)}>
+                  Manage colony
+                </button>
+              );
+            }
+            if (colony || canSettle(planet)) {
+              return (
+                <button className="primary secondary" onClick={() => onOpenColony(planet.id)}>
+                  {colony ? "View colony" : "Survey surface"}
+                </button>
+              );
+            }
+            return <p className="muted small">Gas giants have no surface to settle.</p>;
+          })()}
         </section>
       )}
     </aside>

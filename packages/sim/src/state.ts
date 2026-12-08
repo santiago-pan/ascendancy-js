@@ -1,7 +1,11 @@
-import { placeHomes, generateGalaxy } from "./galaxy/generate";
+import { foundColony } from "./colony/found";
+import type { Colony } from "./colony/types";
+import { generateGalaxy, placeHomes } from "./galaxy/generate";
 import { GALAXY_SIZES } from "./galaxy/tables";
 import type { Galaxy, GalaxySize, PlanetId, SystemId } from "./galaxy/types";
 import { Rng, type RngState } from "./rng";
+
+export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
 
 /**
  * Game state is plain data: no classes, no functions, no Maps.
@@ -13,30 +17,23 @@ import { Rng, type RngState } from "./rng";
  * history.
  */
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 export type EmpireId = string;
 
-/** The four colony outputs from the design doc. */
-export interface Resources {
-  food: number;
-  industry: number;
+/**
+ * Empire-wide stockpiles. Food and industry stay with the colony that made
+ * them; research and influence pool at the empire level.
+ */
+export interface EmpireStock {
   research: number;
   influence: number;
 }
 
-export const RESOURCE_KEYS = ["food", "industry", "research", "influence"] as const satisfies readonly (keyof Resources)[];
-
 export interface Empire {
   id: EmpireId;
   name: string;
-  /** Accumulated stockpile. */
-  stockpile: Resources;
-  /**
-   * Per-turn output. A placeholder until colonies exist (M3), when this will be
-   * derived from planets instead of stored.
-   */
-  income: Resources;
+  stockpile: EmpireStock;
   eliminated: boolean;
   homeSystemId: SystemId;
   homePlanetId: PlanetId;
@@ -51,6 +48,8 @@ export interface GameState {
   galaxy: Galaxy;
   /** Sorted by id. */
   empires: Empire[];
+  /** Sorted by planetId. */
+  colonies: Colony[];
 }
 
 export interface EmpireSetup {
@@ -63,12 +62,6 @@ export interface GameSetup {
   galaxySize: GalaxySize;
   empires: EmpireSetup[];
 }
-
-export function zeroResources(): Resources {
-  return { food: 0, industry: 0, research: 0, influence: 0 };
-}
-
-const STARTING_INCOME: Resources = { food: 5, industry: 3, research: 2, influence: 1 };
 
 export function createGame(setup: GameSetup): GameState {
   if (setup.empires.length === 0) throw new Error("createGame: at least one empire is required");
@@ -93,12 +86,15 @@ export function createGame(setup: GameSetup): GameState {
   const empires: Empire[] = sorted.map((e, i) => ({
     id: e.id,
     name: e.name,
-    stockpile: zeroResources(),
-    income: { ...STARTING_INCOME },
+    stockpile: { research: 0, influence: 0 },
     eliminated: false,
     homeSystemId: homes[i]!.systemId,
     homePlanetId: homes[i]!.planetId,
   }));
+
+  const colonies = empires
+    .map((e) => foundColony(setup.seed, galaxy.planets[e.homePlanetId]!, e.id, true))
+    .sort((a, b) => a.planetId - b.planetId);
 
   return {
     version: STATE_VERSION,
@@ -107,6 +103,7 @@ export function createGame(setup: GameSetup): GameState {
     rng: rng.getState(),
     galaxy,
     empires,
+    colonies,
   };
 }
 
@@ -117,4 +114,8 @@ export function compareIds(a: string, b: string): number {
 
 export function findEmpire(state: GameState, id: EmpireId): Empire | undefined {
   return state.empires.find((e) => e.id === id);
+}
+
+export function findColony(state: GameState, planetId: PlanetId): Colony | undefined {
+  return state.colonies.find((c) => c.planetId === planetId);
 }
