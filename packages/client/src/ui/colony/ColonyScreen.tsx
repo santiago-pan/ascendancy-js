@@ -23,7 +23,9 @@ import {
 } from "@game/sim";
 import { useEffect, useMemo, useState } from "react";
 import { PLAYER_ID } from "../../game/player";
-import { RESOURCE_STYLE, buildingStyle, capitalize, empireColor, hex } from "../../render/palette";
+import { updateSettings, useSettings } from "../../game/settings";
+import { RESOURCE_STYLE, STAR_COLORS, buildingStyle, capitalize, empireColor, hex } from "../../render/palette";
+import { GlobeMap } from "./GlobeMap";
 import { HexMap, formatDelta } from "./HexMap";
 
 interface Props {
@@ -94,6 +96,21 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
   };
 
   const owner = colony ? game.empires.findIndex((e) => e.id === colony.empireId) : -1;
+  const { colonyView } = useSettings();
+  const starClass = game.galaxy.systems.find((s) => s.id === planet.systemId)?.starClass ?? "G";
+  const radius = colony?.radius ?? (surface ? Math.round((Math.sqrt(12 * surface.length - 3) - 3) / 6) : 0);
+  const mapProps = {
+    radius,
+    tiles: surface ?? [],
+    yields,
+    queue: colony?.queue ?? [],
+    selected,
+    hovered,
+    brush: mine ? brush : null,
+    brushPreview,
+    onHover: setHovered,
+    onClick: onTileClick,
+  };
 
   return (
     <div className="colony-screen">
@@ -122,18 +139,35 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
       ) : (
         <div className="colony-body">
           <div className="colony-map panel">
-            <HexMap
-              radius={colony?.radius ?? Math.round((Math.sqrt(12 * surface.length - 3) - 3) / 6)}
-              tiles={surface}
-              yields={yields}
-              queue={colony?.queue ?? []}
-              selected={selected}
-              hovered={hovered}
-              brush={mine ? brush : null}
-              brushPreview={brushPreview}
-              onHover={setHovered}
-              onClick={onTileClick}
-            />
+            <div className="view-switch" role="group" aria-label="Surface view">
+              <button
+                className={colonyView === "globe" ? "active" : ""}
+                aria-pressed={colonyView === "globe"}
+                onClick={() => updateSettings({ colonyView: "globe" })}
+              >
+                Globe
+              </button>
+              <button
+                className={colonyView === "flat" ? "active" : ""}
+                aria-pressed={colonyView === "flat"}
+                onClick={() => updateSettings({ colonyView: "flat" })}
+              >
+                Flat map
+              </button>
+            </div>
+            {colonyView === "globe" ? (
+              <GlobeMap
+                planet={{
+                  kind: planet.kind,
+                  seed: planetId,
+                  star: STAR_COLORS[starClass],
+                  lights: owner >= 0 ? empireColor(owner) : null,
+                }}
+                {...mapProps}
+              />
+            ) : (
+              <HexMap {...mapProps} />
+            )}
             <TerrainLegend />
           </div>
 

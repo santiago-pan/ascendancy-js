@@ -10,6 +10,8 @@ export interface Settings {
   motion: "auto" | "full" | "reduced";
   /** Empire colours: the standard set, or one chosen to stay distinct with colour-blindness. */
   palette: "standard" | "colorblind";
+  /** The colony surface as a turning globe, or as a flat map. */
+  colonyView: "globe" | "flat";
   /** Show the coach's tips in new games. */
   tutorial: boolean;
   /** Tutorial steps already done or dismissed. */
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sfx: true,
   motion: "auto",
   palette: "standard",
+  colonyView: "globe",
   tutorial: true,
   tutorialSeen: [],
 };

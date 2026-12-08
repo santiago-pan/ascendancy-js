@@ -1864,3 +1864,109 @@ button.link.inline {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ---------- Colony globe ---------- */
+
+.view-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-bottom: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.view-switch button {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 3px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.view-switch button.active {
+  background: rgba(70, 110, 190, 0.55);
+  color: var(--text);
+}
+
+.globe-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.globe-canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.globe-canvas canvas {
+  display: block;
+}
+
+.globe-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.globe-tag {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font: 700 10px ui-sans-serif, system-ui, sans-serif;
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+  white-space: nowrap;
+}
+
+.globe-code {
+  padding: 1px 4px;
+  border: 1.5px solid;
+  border-radius: 4px;
+  text-shadow: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.globe-tag.idle .globe-code {
+  opacity: 0.55;
+}
+
+.globe-tag.queued .globe-code {
+  border-style: dashed;
+  background: rgba(8, 12, 24, 0.75) !important;
+}
+
+.globe-idle {
+  color: #ff9f9f;
+}
+
+.globe-hover {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(8, 12, 24, 0.92);
+  border: 1px solid rgba(156, 242, 176, 0.6);
+  color: #dff7e6;
+  font: 600 11px ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.globe-recentre {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 12px;
+}
+
+.globe-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  pointer-events: none;
+  text-shadow: 0 0 3px #000;
+}

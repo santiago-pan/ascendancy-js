@@ -98,12 +98,14 @@ uniform float uBands;
 uniform float uLava;
 uniform float uLit;
 uniform float uTime;
+uniform float uDetail;
 varying vec3 vObj;
 varying vec3 vNormalW;
 varying vec3 vPosW;
 ${NOISE}
 void main() {
   vec3 p = normalize(vObj);
+  bool close = uDetail > 0.0;
   vec3 sp = p * 2.2 + vec3(uSeed);
   float h = fbm(sp);
   vec3 col;
@@ -125,10 +127,25 @@ void main() {
     float crack = 1.0 - smoothstep(0.0, 0.025, abs(h - 0.5));
     glow += vec3(1.0, 0.38, 0.08) * crack * uLava * 1.6;
   }
+  // Seen up close: finer ground detail and relief lighting.
+  bool relief = close && wet < 0.5 && uBands < 0.5;
+  float fine = close ? fbm(sp * 6.0 + vec3(4.1)) : 0.5;
+  if (relief) col *= 0.8 + 0.4 * fine;
   float cloud = smoothstep(0.55, 0.78, fbm(p * 3.1 + vec3(uSeed * 1.3 + uTime * 0.01, 0.0, 0.0))) * uClouds;
   col = mix(col, vec3(1.0), cloud * 0.85);
 
   vec3 N = normalize(vNormalW);
+  if (relief) {
+    float H = (h + fine * 0.35) * uDetail;
+    vec3 dpdx = dFdx(vPosW);
+    vec3 dpdy = dFdy(vPosW);
+    vec3 r1 = cross(dpdy, N);
+    vec3 r2 = cross(N, dpdx);
+    float det = dot(dpdx, r1);
+    vec3 grad = sign(det) * (dFdx(H) * r1 + dFdy(H) * r2);
+    vec3 bumped = normalize(abs(det) * N - grad);
+    N = normalize(mix(N, bumped, 1.0 - cloud));
+  }
   vec3 L = normalize(-vPosW);
   vec3 V = normalize(cameraPosition - vPosW);
   float ndl = dot(N, L);
@@ -139,7 +156,10 @@ void main() {
   lit += uAtmo * rim * (0.15 + 0.85 * day) * 0.7;
 
   // Settled worlds light up on their night side.
-  float city = step(0.82, hash3(floor(p * 70.0 + uSeed))) * smoothstep(0.42, 0.6, h) * (1.0 - wet) * (1.0 - cloud);
+  float town = close
+    ? step(0.8, hash3(floor(p * 260.0 + uSeed))) * smoothstep(0.45, 0.7, vnoise(p * 18.0 + uSeed))
+    : step(0.82, hash3(floor(p * 70.0 + uSeed)));
+  float city = town * smoothstep(0.42, 0.6, h) * (1.0 - wet) * (1.0 - cloud);
   lit += uLights * city * (1.0 - day) * uLit * 1.4;
   gl_FragColor = vec4(lit + glow * (0.4 + 0.6 * (1.0 - day)), 1.0);
   #include <colorspace_fragment>
@@ -152,7 +172,14 @@ const color = (c: number) => new THREE.Color(c);
  * A planet's surface. `seed` varies the terrain between planets of a kind;
  * `lights`, when set, is the owner's colour for city lights on the night side.
  */
-export function planetMaterial(kind: PlanetKind, seed: number, star: number, lights: number | null): THREE.ShaderMaterial {
+export function planetMaterial(
+  kind: PlanetKind,
+  seed: number,
+  star: number,
+  lights: number | null,
+  /** Relief height for close-up views, as a fraction of the radius; 0 for distant ones. */
+  detail = 0,
+): THREE.ShaderMaterial {
   const look = PLANET_LOOKS[kind];
   return new THREE.ShaderMaterial({
     vertexShader: SURFACE_VERTEX,
@@ -173,6 +200,7 @@ export function planetMaterial(kind: PlanetKind, seed: number, star: number, lig
       uLava: { value: look.lava ?? 0 },
       uLit: { value: lights !== null ? 1 : 0 },
       uTime: { value: 0 },
+      uDetail: { value: detail },
     },
   });
 }
