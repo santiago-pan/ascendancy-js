@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@game/ai": "*",
     "@game/content": "*",
     "@game/sim": "*",
     "react": "^19.3.1",

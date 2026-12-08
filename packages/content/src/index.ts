@@ -1,3 +1,4 @@
+import ai from "./data/ai.json";
 import buildings from "./data/buildings.json";
 import colony from "./data/colony.json";
 import combat from "./data/combat.json";
@@ -21,4 +22,4 @@ export function loadContent(raw: unknown): Content {
 }
 
 /** The game's content, validated once at load. Treat as read-only. */
-export const CONTENT: Content = loadContent({ galaxy, terrain, surfaces, buildings, colony, techs, parts, ships, combat });
+export const CONTENT: Content = loadContent({ ai, galaxy, terrain, surfaces, buildings, colony, techs, parts, ships, combat });

@@ -136,3 +136,18 @@ describe("combat", () => {
     expect(() => loadContent(c)).toThrow(/Invalid content/);
   });
 });
+
+describe("ai", () => {
+  it("has personalities and only prioritises real techs", () => {
+    expect(Object.keys(CONTENT.ai.personalities).length).toBeGreaterThan(0);
+    const c = clone();
+    c.ai.techPriorities.warp_gate = 1;
+    expect(() => loadContent(c)).toThrow(/unknown tech "warp_gate"/);
+  });
+
+  it("rejects an aggression below 1", () => {
+    const c = clone();
+    c.ai.personalities.builder.aggression = 0.5;
+    expect(() => loadContent(c)).toThrow(/Invalid content/);
+  });
+});

@@ -1,3 +1,5 @@
+import { personalityFor } from "@game/ai";
+import { CONTENT } from "@game/content";
 import type { FleetId, GameState, PlanetId, SystemId } from "@game/sim";
 import { fleetEta, myFleets } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
@@ -27,7 +29,16 @@ export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFlee
               <span className="swatch" style={{ background: hex(empireColor(i)) }} />
               {e.name}
               {e.eliminated && <span className="muted"> · eliminated</span>}
-              {e.id === PLAYER_ID && <span className="muted"> · {system(e.homeSystemId)}</span>}
+              {e.id === PLAYER_ID ? (
+                <span className="muted"> · {system(e.homeSystemId)}</span>
+              ) : (
+                !e.eliminated && (
+                  <span className="muted" title={CONTENT.ai.personalities[personalityFor(game.seed, e.id)]!.description}>
+                    {" "}
+                    · {CONTENT.ai.personalities[personalityFor(game.seed, e.id)]!.name}
+                  </span>
+                )
+              )}
             </button>
             {e.id === PLAYER_ID && (
               <button className="link manage" onClick={() => onOpenColony(e.homePlanetId)}>

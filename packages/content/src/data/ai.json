@@ -1,0 +1,59 @@
+{
+  "personalities": {
+    "builder": {
+      "name": "Builder",
+      "description": "Grows tall: strong industry, steady expansion, fights when clearly ahead.",
+      "weights": { "food": 1, "industry": 1.4, "research": 1.1, "influence": 0.3 },
+      "branches": { "biology": 1, "engineering": 1.3, "physics": 1, "society": 0.8 },
+      "expansion": 1.2,
+      "military": 0.8,
+      "aggression": 2,
+      "scouts": 1
+    },
+    "scholar": {
+      "name": "Scholar",
+      "description": "Chases research first and defends what it has.",
+      "weights": { "food": 1, "industry": 1, "research": 1.6, "influence": 0.4 },
+      "branches": { "biology": 1, "engineering": 0.9, "physics": 1.5, "society": 0.9 },
+      "expansion": 1,
+      "military": 0.6,
+      "aggression": 2.5,
+      "scouts": 1
+    },
+    "warlord": {
+      "name": "Warlord",
+      "description": "Builds fleets early and attacks anything it can take.",
+      "weights": { "food": 1, "industry": 1.6, "research": 0.9, "influence": 0.2 },
+      "branches": { "biology": 0.8, "engineering": 1.4, "physics": 1.2, "society": 1.1 },
+      "expansion": 1,
+      "military": 1.5,
+      "aggression": 1.3,
+      "scouts": 2
+    },
+    "settler": {
+      "name": "Settler",
+      "description": "Claims as many worlds as it can reach before anyone else.",
+      "weights": { "food": 1.3, "industry": 1.2, "research": 1, "influence": 0.3 },
+      "branches": { "biology": 1.3, "engineering": 1.1, "physics": 0.9, "society": 0.9 },
+      "expansion": 1.8,
+      "military": 0.7,
+      "aggression": 1.8,
+      "scouts": 2
+    }
+  },
+  "techPriorities": {
+    "e_yards": 6,
+    "s_logistics": 1,
+    "s_militia": 2,
+    "e_frames": 1.5,
+    "p_deflect": 1,
+    "e_armor": 1,
+    "p_plasma": 1
+  },
+  "planning": {
+    "maxSettlers": 2,
+    "settleRange": 8,
+    "shipyardColonies": 4,
+    "landerMargin": 1.4
+  }
+}

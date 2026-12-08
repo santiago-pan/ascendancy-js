@@ -223,6 +223,43 @@ export const CombatRulesSchema = z.object({
 });
 export type CombatRules = z.infer<typeof CombatRulesSchema>;
 
+const positive = () => z.number().positive();
+
+export const AiPersonalitySchema = z.object({
+  name: z.string().min(1),
+  description: z.string(),
+  /** How much the AI values a point of each resource when choosing buildings. */
+  weights: z.record(z.enum(RESOURCE_IDS), positive()),
+  /** How much it favours each tech branch. */
+  branches: z.record(z.enum(TECH_BRANCH_IDS), positive()),
+  /** Scales how many colony ships it keeps building. */
+  expansion: positive(),
+  /** Scales the warships it keeps in peacetime. */
+  military: z.number().nonnegative(),
+  /** It attacks when its fleet is this many times stronger than the target's defence. */
+  aggression: z.number().min(1),
+  /** Scouts it keeps while there's space left to explore. */
+  scouts: nonNegInt(),
+});
+export type AiPersonality = z.infer<typeof AiPersonalitySchema>;
+
+export const AiRulesSchema = z.object({
+  personalities: z.record(z.string(), AiPersonalitySchema),
+  /** Extra value for techs the AI should reach early, whatever its personality. */
+  techPriorities: z.record(z.string(), z.number().nonnegative()),
+  planning: z.object({
+    /** Colony ships in flight or in a queue at once. */
+    maxSettlers: posInt(),
+    /** Lane jumps from its own colonies it will send a colony ship. */
+    settleRange: posInt(),
+    /** One shipyard per this many colonies (plus the first). */
+    shipyardColonies: posInt(),
+    /** Troops sent per defending troop, at least. */
+    landerMargin: z.number().min(1),
+  }),
+});
+export type AiRules = z.infer<typeof AiRulesSchema>;
+
 export const ContentSchema = z.object({
   galaxy: GalaxyTablesSchema,
   terrain: z.record(z.enum(TERRAIN_IDS), TerrainSchema),
@@ -233,6 +270,7 @@ export const ContentSchema = z.object({
   parts: z.record(z.string(), PartSchema),
   ships: ShipRulesSchema,
   combat: CombatRulesSchema,
+  ai: AiRulesSchema,
 });
 export type Content = z.infer<typeof ContentSchema>;
 
@@ -281,6 +319,10 @@ export function validateReferences(c: Content): string[] {
 
   problems.push(...validateTechs(c));
   problems.push(...validateShips(c));
+  if (Object.keys(c.ai.personalities).length === 0) problems.push("ai.personalities: there must be at least one");
+  for (const id of Object.keys(c.ai.techPriorities)) {
+    if (!c.techs[id]) problems.push(`ai.techPriorities: unknown tech "${id}"`);
+  }
   return problems;
 }
 

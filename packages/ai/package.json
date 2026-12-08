@@ -1,0 +1,19 @@
+{
+  "name": "@game/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Computer opponents. Reads a game state and returns the same commands a player would give.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "tournament": "vite-node scripts/tournament.ts"
+  },
+  "dependencies": {
+    "@game/content": "*",
+    "@game/sim": "*"
+  }
+}

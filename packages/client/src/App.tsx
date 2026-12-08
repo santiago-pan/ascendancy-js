@@ -1,3 +1,4 @@
+import { planTurn } from "@game/ai";
 import {
   type BattleReport,
   type Command,
@@ -122,7 +123,11 @@ export function App() {
   const issue = useCallback((command: Command) => setPending((p) => [...p, command]), []);
 
   const endTurn = useCallback(() => {
-    const result = resolveTurn(game, [{ empireId: PLAYER_ID, commands: pending }]);
+    // The AI empires plan from the same state the player saw, so nobody reacts to anyone else's orders this turn.
+    const ai = game.empires
+      .filter((e) => e.id !== PLAYER_ID && !e.eliminated)
+      .map((e) => ({ empireId: e.id, commands: planTurn(game, e.id) }));
+    const result = resolveTurn(game, [{ empireId: PLAYER_ID, commands: pending }, ...ai]);
     setGame(result.state);
     setPending([]);
     setReport({
