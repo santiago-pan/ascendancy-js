@@ -1,5 +1,5 @@
 import { visualSeed } from "./shaders";
-import type { FleetId, GameState, PlanetId, SystemId } from "@game/sim";
+import { type FleetId, type GameState, type PlanetId, type SystemId, atWar, designStats, findDesign } from "@game/sim";
 import { useEffect, useMemo, useRef } from "react";
 import {
   colorOf,
@@ -14,6 +14,7 @@ import {
 import { PLAYER_ID } from "../game/player";
 import { GameRenderer } from "./GameRenderer";
 import { StarmapView } from "./StarmapView";
+import { shipLook } from "./shipModels";
 import { SystemView } from "./SystemView";
 
 export type Mode = { kind: "map" } | { kind: "system"; systemId: SystemId };
@@ -110,6 +111,8 @@ export function Viewport(props: Props) {
     );
     const view = new SystemView(world.galaxy, systemId, owners, isExplored(g, systemId), visualSeed(world.seed));
     systemView.current = view;
+    // Development only: lets the browser console frame shots of the system.
+    if (import.meta.env.DEV) (window as unknown as { __system: unknown }).__system = view;
     renderer.current?.setView(view);
     return () => {
       if (renderer.current) renderer.current.setView(null);
@@ -170,14 +173,30 @@ export function Viewport(props: Props) {
     systemView.current?.setFleets(
       knownFleets(game)
         .filter((f) => f.systemId === systemId && f.progress === 0)
-        .map((f) => ({
-          id: f.id,
-          name: f.name,
-          color: colorOf(game, f.empireId),
-          orbit: f.orbit,
-          bound: f.bound,
-          selected: f.id === selectedFleet,
-        })),
+        .map((f) => {
+          const owner = game.empires.find((e) => e.id === f.empireId)!;
+          let hp = 0;
+          let damage = 0;
+          const ships = f.ships.flatMap((s) => {
+            const design = findDesign(owner, s.design);
+            if (!design) return [];
+            hp += designStats(design).hp;
+            damage += s.damage;
+            return [shipLook(design)];
+          });
+          return {
+            id: f.id,
+            name: f.name,
+            color: colorOf(game, f.empireId),
+            orbit: f.orbit,
+            bound: f.bound,
+            selected: f.id === selectedFleet,
+            ships,
+            health: hp > 0 ? 1 - damage / hp : 1,
+            hostile: atWar(game, PLAYER_ID, f.empireId),
+            mine: f.empireId === PLAYER_ID,
+          };
+        }),
     );
   }, [world, systemKey, systemId, game, selectedFleet]);
 

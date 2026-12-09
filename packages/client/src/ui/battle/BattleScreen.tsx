@@ -18,6 +18,7 @@ import { reducedMotion } from "../../game/settings";
 import { BattleView, type BattleUnit, type ShotFx } from "../../render/BattleView";
 import { GameRenderer } from "../../render/GameRenderer";
 import { STAR_COLORS, STAR_SCALE, hex } from "../../render/palette";
+import { shipLook } from "../../render/shipModels";
 import { visualSeed } from "../../render/shaders";
 import { OUTCOME_TEXT, battleOutcome } from "./outcome";
 
@@ -91,12 +92,16 @@ export function BattleScreen(props: BattleScreenProps) {
     const sides = [...report.empires].sort((a, b) => (a === PLAYER_ID ? -1 : b === PLAYER_ID ? 1 : a < b ? -1 : 1));
     const units: BattleUnit[] = report.combatants.map((c) => {
       const planetId = c.kind === "colony" ? Number(c.key.slice(1)) : null;
+      // A ship is named "Design · Fleet".
+      const design =
+        c.kind === "ship" ? game.empires.find((e) => e.id === c.empireId)?.designs.find((d) => d.name === c.name.split(" · ")[0]) : undefined;
       return {
         key: c.key,
         empireId: c.empireId,
         kind: c.kind,
         name: c.name,
         hull: c.hull,
+        ...(design ? { look: shipLook(design) } : {}),
         color: colorOf(game, c.empireId),
         maxHp: c.maxHp,
         hp: c.hp,

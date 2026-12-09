@@ -4,6 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { planetMaterial, atmosphereMaterial, makeNebula } from "./shaders";
 import { glowTexture, makeStarfield, ringTexture } from "./textures";
+import { type ShipLook, shipModel } from "./shipModels";
 import { type PickResult, type View, disposeScene } from "./view";
 
 /** One combatant as the battle scene draws it. */
@@ -13,6 +14,8 @@ export interface BattleUnit {
   kind: "ship" | "colony";
   name: string;
   hull: string | null;
+  /** For ships: how the design looks, if known. */
+  look?: ShipLook;
   color: number;
   maxHp: number;
   hp: number;
@@ -217,7 +220,7 @@ export class BattleView implements View {
       }
       body = planet;
     } else {
-      body = shipModel(u.hull ?? "hull_small", u.color);
+      body = shipModel(u.look ?? u.hull ?? "hull_small", u.color);
       // Point the nose (+x) along `facing`.
       body.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), facing);
     }
@@ -869,76 +872,4 @@ function jagged(a: THREE.Vector3, b: THREE.Vector3, segments: number, amp: numbe
     pts.push(p);
   }
   return pts;
-}
-
-/**
- * A ship built from simple solids, nose along +x: a dart for small hulls, a
- * frigate with side pods for medium, a long capital ship with a tower for
- * large. Hull plates are grey-blue with the empire's colour in the trim.
- */
-export function shipModel(hull: string, color: number): THREE.Group {
-  const g = new THREE.Group();
-  const plate = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x8d97ab).lerp(new THREE.Color(color), 0.18),
-    metalness: 0.65,
-    roughness: 0.38,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x3a4152, metalness: 0.5, roughness: 0.6 });
-  const trim = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.55, metalness: 0.3, roughness: 0.4 });
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rot?: [number, number, number]) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    if (rot) m.rotation.set(...rot);
-    g.add(m);
-    return m;
-  };
-  const cone = (r: number, h: number, sides = 6) => {
-    const c = new THREE.ConeGeometry(r, h, sides);
-    c.rotateZ(-Math.PI / 2); // point along +x
-    return c;
-  };
-  const cyl = (r: number, h: number) => {
-    const c = new THREE.CylinderGeometry(r, r, h, 10);
-    c.rotateZ(Math.PI / 2);
-    return c;
-  };
-  const engines: [number, number, number, number][] = [];
-
-  if (hull === "hull_large") {
-    add(new THREE.BoxGeometry(4.2, 0.75, 1.3), plate, 0, 0, 0);
-    add(cone(0.75, 1.8, 4), plate, 2.95, 0, 0, [Math.PI / 4, 0, 0]);
-    add(new THREE.BoxGeometry(3.4, 0.35, 1.9), dark, -0.3, -0.3, 0);
-    add(new THREE.BoxGeometry(1.1, 0.9, 0.6), plate, -0.9, 0.75, 0);
-    add(new THREE.BoxGeometry(0.6, 0.35, 0.9), dark, -0.7, 1.3, 0);
-    add(new THREE.BoxGeometry(3.6, 0.08, 0.08), trim, 0.1, 0.4, 0.66);
-    add(new THREE.BoxGeometry(3.6, 0.08, 0.08), trim, 0.1, 0.4, -0.66);
-    for (const z of [-0.95, 0.95]) add(cyl(0.32, 2.6), plate, -0.9, -0.1, z);
-    for (const x of [1.2, 0.2]) add(new THREE.BoxGeometry(0.4, 0.25, 0.25), dark, x, 0.5, 0);
-    engines.push([-2.25, 0, 0, 0.75], [-2.25, -0.1, 0.95, 0.5], [-2.25, -0.1, -0.95, 0.5]);
-  } else if (hull === "hull_medium") {
-    add(new THREE.BoxGeometry(2.3, 0.45, 0.75), plate, 0, 0, 0);
-    add(cone(0.42, 1.2, 4), plate, 1.75, 0, 0, [Math.PI / 4, 0, 0]);
-    add(new THREE.BoxGeometry(0.7, 0.4, 0.45), dark, -0.3, 0.38, 0);
-    for (const z of [-0.62, 0.62]) {
-      add(cyl(0.2, 1.7), plate, -0.35, -0.05, z);
-      add(new THREE.BoxGeometry(1.2, 0.06, 0.06), trim, -0.2, 0.12, z);
-    }
-    add(new THREE.BoxGeometry(1.8, 0.06, 0.06), trim, 0.2, 0.25, 0);
-    engines.push([-1.25, 0, 0, 0.45], [-1.25, -0.05, 0.62, 0.35], [-1.25, -0.05, -0.62, 0.35]);
-  } else {
-    add(cone(0.3, 1.7, 5), plate, 0.25, 0, 0);
-    add(new THREE.BoxGeometry(0.75, 0.06, 1.5), dark, -0.25, -0.05, 0);
-    add(new THREE.BoxGeometry(0.5, 0.07, 1.25), trim, -0.2, -0.01, 0);
-    add(new THREE.BoxGeometry(0.4, 0.38, 0.05), plate, -0.4, 0.2, 0);
-    engines.push([-0.65, 0, 0, 0.35]);
-  }
-  for (const [x, y, z, s] of engines) {
-    const flame = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTexture(), color: 0x7fb4ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
-    );
-    flame.position.set(x, y, z);
-    flame.scale.setScalar(s * 1.6);
-    g.add(flame);
-  }
-  return g;
 }

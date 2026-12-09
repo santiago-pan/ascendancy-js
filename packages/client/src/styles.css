@@ -65,6 +65,36 @@ body,
   font-size: 11px;
 }
 
+.fleet-label .fleet-count {
+  margin-left: 4px;
+  opacity: 0.8;
+  font-weight: 500;
+}
+
+.fleet-label.hostile::before {
+  content: "⚔ ";
+  color: #ff6b6b;
+}
+
+.fleet-hp {
+  width: 34px;
+  height: 3px;
+  margin: 2px auto 0;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.fleet-hp i {
+  display: block;
+  height: 100%;
+  background: #6fdc8c;
+}
+
+.fleet-hp i.low {
+  background: #ff6b6b;
+}
+
 .star-label,
 .planet-label {
   font-size: 11px;
