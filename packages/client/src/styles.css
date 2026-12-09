@@ -714,6 +714,10 @@ button.end-turn {
   overflow: auto;
   padding: 8px;
   min-width: 0;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(108, 180, 255, 0.07), transparent 60%),
+    radial-gradient(ellipse at 90% 100%, rgba(196, 155, 255, 0.06), transparent 55%),
+    var(--panel);
 }
 
 .tech-canvas {
@@ -722,10 +726,11 @@ button.end-turn {
 
 .tier-heads > div {
   position: absolute;
-  top: 0;
+  top: 2px;
   font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.18em;
   color: var(--muted);
   text-align: center;
 }
@@ -738,78 +743,205 @@ button.end-turn {
 
 .tech-edges .edge {
   fill: none;
-  stroke: rgba(140, 170, 230, 0.28);
+  stroke: rgba(140, 170, 230, 0.22);
   stroke-width: 1.5;
 }
 
 .tech-edges .edge.done {
-  stroke: rgba(156, 242, 176, 0.45);
+  stroke: rgba(156, 242, 176, 0.4);
+}
+
+.tech-edges .edge.queued {
+  stroke: rgba(255, 209, 102, 0.55);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+  animation: edge-flow 1.2s linear infinite;
 }
 
 .tech-edges .edge.hot {
   stroke: #ffd166;
   stroke-width: 2.5;
+  stroke-dasharray: 8 6;
+  filter: drop-shadow(0 0 3px rgba(255, 209, 102, 0.7));
+  animation: edge-flow 0.9s linear infinite;
+}
+
+@keyframes edge-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
 }
 
 .lane {
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1px solid;
-  opacity: 0.9;
+  border-top: 1px solid color-mix(in srgb, var(--branch) 45%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--branch) 7%, transparent), transparent 55%);
   pointer-events: none;
 }
 
-.lane span {
+.lane-label {
   position: absolute;
-  top: 6px;
+  top: 8px;
   left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--branch);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
+}
+
+.lane-count {
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.lane-bar {
+  width: 54px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.lane-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--branch);
 }
 
 .tech-card {
   position: absolute;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-rows: auto 1fr;
-  gap: 2px 6px;
-  padding: 6px 8px 6px 10px;
+  display: flex;
+  align-items: stretch;
+  gap: 9px;
+  padding: 8px 8px 8px 8px;
   text-align: left;
-  border-left-width: 4px;
-  background: rgba(22, 32, 58, 0.95);
+  border: 1px solid rgba(140, 170, 230, 0.2);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(26, 36, 64, 0.96), rgba(14, 20, 38, 0.96));
   overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s;
+}
+
+.tech-card:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--branch) 70%, white);
+}
+
+.tech-badge {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--branch);
+  background:
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--branch) 28%, transparent), transparent 70%),
+    rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--branch) 40%, transparent);
+}
+
+.badge-mark {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #1b2236;
+  color: var(--muted);
+  border: 1px solid rgba(140, 170, 230, 0.3);
+}
+
+.badge-mark.done {
+  background: #9cf2b0;
+  color: #0b1a10;
+  border-color: #9cf2b0;
+}
+
+.tech-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
 }
 
 .tech-card .tech-name {
-  font-weight: 600;
+  font-weight: 650;
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.tech-card .tech-cost {
-  font-size: 11px;
-  color: var(--muted);
+.tech-card.queued .tech-name {
+  padding-right: 20px;
 }
 
 .tech-card .tech-unlocks {
-  grid-column: 1 / span 2;
   font-size: 11px;
   color: var(--muted);
+  white-space: nowrap;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.tech-meta {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tech-meta.done {
+  color: #9cf2b0;
+  font-weight: 600;
+}
+
+.tech-cost {
+  color: var(--muted);
+}
+
+.tech-eta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 4px;
+  border-radius: 8px;
+  background: rgba(108, 180, 255, 0.12);
+  color: #a9d2ff;
+  font-weight: 600;
+}
+
+.tech-eta.queued {
+  background: rgba(255, 209, 102, 0.16);
+  color: #ffd166;
+}
+
+.eta-extra {
+  margin-left: 2px;
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .tech-card .tech-queue-num {
   position: absolute;
-  right: 6px;
-  bottom: 4px;
+  right: 7px;
+  top: 7px;
   min-width: 18px;
   height: 18px;
   border-radius: 9px;
@@ -821,24 +953,42 @@ button.end-turn {
   justify-content: center;
 }
 
-.tech-card.known {
-  background: rgba(40, 90, 60, 0.55);
+.tech-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.tech-card.known .tech-cost {
-  color: #9cf2b0;
+.tech-progress > span,
+.queue-progress > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #6cb4ff, #ffd166);
+}
+
+.tech-card.known {
+  background: linear-gradient(135deg, rgba(34, 70, 52, 0.85), rgba(18, 36, 30, 0.9));
+  border-color: rgba(156, 242, 176, 0.28);
 }
 
 .tech-card.available {
-  border-color: rgba(169, 200, 255, 0.55);
+  border-color: color-mix(in srgb, var(--branch) 55%, transparent);
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--branch) 10%, transparent);
 }
 
 .tech-card.locked {
-  opacity: 0.55;
+  opacity: 0.6;
+}
+
+.tech-card.locked .tech-badge {
+  filter: saturate(0.35);
 }
 
 .tech-card.queued {
-  border-color: #ffd166;
+  border-color: rgba(255, 209, 102, 0.75);
 }
 
 .tech-card.on-path {
@@ -848,42 +998,303 @@ button.end-turn {
 
 .tech-card.selected {
   border-color: #fff;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3), 0 0 22px color-mix(in srgb, var(--branch) 40%, transparent);
   opacity: 1;
 }
 
-.tech-details h2 {
-  margin-top: 4px;
+.research-screen .colony-side {
+  width: 350px;
 }
 
-.tech-effects {
-  margin: 8px 0;
+/* header */
+
+.research-current {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
 }
 
-.tech-effects li {
-  font-size: 13px;
-  padding: 2px 0;
+.research-current > div {
+  display: flex;
+  flex-direction: column;
 }
 
-.effect-kind {
-  display: inline-block;
-  min-width: 70px;
-  font-size: 10px;
+.progress-ring {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  color: var(--branch);
+}
+
+.progress-ring .ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 3;
+}
+
+.progress-ring .ring-fill {
+  fill: none;
+  stroke: var(--branch);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s;
+}
+
+.progress-ring .ring-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* side panel */
+
+.tech-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 0 4px;
+}
+
+.hero-badge {
+  position: relative;
+  flex: none;
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--branch);
+  background:
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--branch) 35%, transparent), transparent 68%),
+    rgba(255, 255, 255, 0.02);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--branch) 22%, transparent);
+}
+
+.hero-badge.locked {
+  filter: saturate(0.5);
+}
+
+.hero-ring {
+  position: absolute;
+  inset: 0;
+  animation: hero-spin 24s linear infinite;
+}
+
+.hero-ring circle {
+  fill: none;
+  stroke: var(--branch);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 7;
+  opacity: 0.7;
+}
+
+.hero-badge.known .hero-ring circle {
+  stroke: #9cf2b0;
+  stroke-dasharray: none;
+}
+
+@keyframes hero-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hero-text h2 {
+  margin: 2px 0 6px;
+  font-size: 21px;
+  line-height: 1.15;
+}
+
+.hero-kicker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--branch);
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
+}
+
+.status-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.07);
   color: var(--muted);
 }
 
-.effect-kind.building {
-  color: #f29e4c;
-}
-
-.effect-kind.part {
-  color: #6cb4ff;
-}
-
-.effect-kind.effect {
+.status-chip.known {
+  background: rgba(156, 242, 176, 0.14);
   color: #9cf2b0;
+}
+
+.status-chip.queued {
+  background: rgba(255, 209, 102, 0.15);
+  color: #ffd166;
+}
+
+.status-chip.available {
+  background: color-mix(in srgb, var(--branch) 18%, transparent);
+  color: var(--branch);
+}
+
+.tech-desc {
+  margin: 8px 0 10px;
+  font-style: italic;
+}
+
+.tech-gives {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.tech-gives li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(140, 170, 230, 0.14);
+  font-size: 13px;
+}
+
+.gives-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+
+.tech-gives li.building .gives-icon {
+  color: #f29e4c;
+  background: rgba(242, 158, 76, 0.14);
+}
+
+.tech-gives li.part .gives-icon {
+  color: #6cb4ff;
+  background: rgba(108, 180, 255, 0.14);
+}
+
+.tech-gives li.effect .gives-icon {
+  color: #9cf2b0;
+  background: rgba(156, 242, 176, 0.13);
+}
+
+.gives-kind {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.tech-time {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(108, 180, 255, 0.12), rgba(108, 180, 255, 0.03));
+  border: 1px solid rgba(108, 180, 255, 0.25);
+  margin-bottom: 12px;
+}
+
+.time-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #a9d2ff;
+}
+
+.time-main > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.time-main strong {
+  font-size: 20px;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.time-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.time-facts b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.discount {
+  color: #9cf2b0;
+}
+
+.tech-plan {
+  margin-bottom: 10px;
+}
+
+.plan-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.tech-plan ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tech-plan li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.tech-plan li.target button {
+  font-weight: 700;
+}
+
+.plan-dot {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--branch);
+  background: #121a2e;
+  border: 1px solid color-mix(in srgb, var(--branch) 55%, transparent);
+}
+
+.plan-line {
+  position: absolute;
+  left: 12px;
+  top: 24px;
+  height: 14px;
+  border-left: 1px dashed rgba(140, 170, 230, 0.4);
 }
 
 .tech-actions {
@@ -902,15 +1313,28 @@ button.end-turn {
   margin-top: 0;
 }
 
-.known-line {
-  color: #9cf2b0;
-  font-weight: 600;
+.research-queue li {
+  position: relative;
+  padding: 5px 0 7px;
 }
 
-.tech-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.queue-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--branch);
+  background: color-mix(in srgb, var(--branch) 14%, transparent);
+}
+
+.queue-progress {
+  position: absolute;
+  left: 32px;
+  right: 28px;
+  bottom: 1px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* ---------- fleets ---------- */

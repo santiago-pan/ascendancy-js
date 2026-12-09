@@ -240,4 +240,32 @@ describe("research ETAs", () => {
     empire(queued).stockpile.research = 10_000;
     expect(researchEtas(queued, "a")).toEqual([1, 1]);
   });
+
+  it("estimate a tech researched next, prerequisites included", async () => {
+    const { empireIncome, researchNextEta } = await import("../src/economy");
+    const s = solo();
+    const income = empireIncome(s, "a").research;
+    const cost = (id: string) => CONTENT.techs[id]!.cost;
+    expect(researchNextEta(s, "a", "b_soil")).toBe(Math.ceil(cost("b_soil") / income));
+    // Gene-Tailored Crops needs Soil Synthesis first.
+    expect(researchNextEta(s, "a", "b_vat")).toBe(Math.ceil((cost("b_soil") + cost("b_vat")) / income));
+    empire(s).research.known.push("b_soil");
+    expect(researchNextEta(s, "a", "b_soil")).toBe(0);
+    expect(researchNextEta(s, "a", "b_vat")).toBe(Math.ceil(cost("b_vat") / income));
+    empire(s).stockpile.research = 10_000;
+    expect(researchNextEta(s, "a", "e_nano")).toBe(1);
+  });
+
+  it("schedule each step of the path", async () => {
+    const { empireIncome, researchNextPlan } = await import("../src/economy");
+    const s = solo();
+    const income = empireIncome(s, "a").research;
+    const plan = researchNextPlan(s, "a", "b_symbiosis");
+    expect(plan.map((p) => p.tech)).toEqual(["b_soil", "b_vat", "b_symbiosis"]);
+    let total = 0;
+    for (const step of plan) {
+      total += CONTENT.techs[step.tech]!.cost;
+      expect(step.turns).toBe(Math.ceil(total / income));
+    }
+  });
 });

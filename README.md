@@ -15,7 +15,7 @@ An original turn-based space strategy game: a 3D star cluster joined by star lan
 | ![A colony's surface as a globe of hex tiles](docs/screenshots/colony.webp) | ![A star system with its planets in orbit](docs/screenshots/system.webp) |
 | **Colonies.** Build tile by tile on a globe you can turn and zoom. | **Systems.** Each star's planets, their orbits and who holds them. |
 | ![The research web](docs/screenshots/research.webp) | ![The ship designer](docs/screenshots/designer.webp) |
-| **Research.** A web of techs across four branches. | **Ship design.** Fit hulls with drives, weapons, shields and armour. |
+| **Research.** A web of techs across four branches, with how many turns each one takes. | **Ship design.** Fit hulls with drives, weapons, shields and armour. |
 
 ## Layout
 
