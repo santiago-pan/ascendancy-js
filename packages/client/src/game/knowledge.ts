@@ -14,6 +14,7 @@ import {
 } from "@game/sim";
 import { empireColor } from "../render/palette";
 import { PLAYER_ID } from "./player";
+import { fmtCycles } from "./calendar";
 
 /*
  * What the player knows. The sim keeps the whole truth; the client only shows
@@ -90,7 +91,7 @@ export function fleetSpeed(game: GameState, fleet: Fleet): number {
   return fleetStats(owner, fleet).speed;
 }
 
-/** Turns left on the fleet's current route. */
+/** Turns (cycles) left on the fleet's current route. */
 export function fleetEta(game: GameState, fleet: Fleet): number {
   return travelTurns(game.galaxy, fleet, fleetSpeed(game, fleet));
 }
@@ -102,7 +103,6 @@ export function routeTo(game: GameState, fleet: Fleet, to: SystemId): { route: S
   return { route, turns: travelTurns(game.galaxy, { ...fleet, route }, fleetSpeed(game, fleet)) };
 }
 
-export function turnsText(turns: number): string {
-  if (!Number.isFinite(turns)) return "never (no drive)";
-  return `${turns} turn${turns === 1 ? "" : "s"}`;
+export function travelText(turns: number): string {
+  return fmtCycles(turns, "never (no drive)");
 }

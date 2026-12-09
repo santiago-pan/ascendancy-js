@@ -2,6 +2,7 @@ import { CONTENT } from "@game/content";
 import { type GameState, deserializeGame, serializeGame } from "@game/sim";
 import type { GameConfig } from "./setup";
 import { PLAYER_ID } from "./player";
+import { fmtCycle } from "./calendar";
 
 /** What's kept with a saved game besides its state, and listed in the save menu. */
 export interface SaveMeta {
@@ -33,7 +34,7 @@ function writeIndex(index: (SaveMeta & { id: string })[]): void {
 export function describeGame(state: GameState): string {
   const me = state.empires.find((e) => e.id === PLAYER_ID);
   const species = me ? CONTENT.species[me.species]?.name ?? me.species : "?";
-  return `${species} · turn ${state.turn}`;
+  return `${species} · ${fmtCycle(state.turn)}`;
 }
 
 function metaFor(state: GameState, config: GameConfig, name: string): SaveMeta {
@@ -73,7 +74,7 @@ export function exportSave(state: GameState, config: GameConfig): void {
   const blob = new Blob([serializeGame(state, meta)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `lanefall-${config.seed}-turn-${state.turn}.json`;
+  a.download = `lanefall-${config.seed}-cycle-${state.turn}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
 }

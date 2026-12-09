@@ -159,7 +159,7 @@ export function SetupScreen({ initial, onStart, onLoad, onCancel, cancelLabel }:
         <p className="muted small ng-note">{CONTENT.difficulty[config.difficulty].description}</p>
 
         <h3>Victory</h3>
-        <div className="ng-chips" role="radiogroup" aria-label="Turn limit">
+        <div className="ng-chips" role="radiogroup" aria-label="Time limit">
           {[null, ...CONTENT.victory.turnLimits].map((t) => (
             <button
               key={t ?? "none"}
@@ -168,13 +168,13 @@ export function SetupScreen({ initial, onStart, onLoad, onCancel, cancelLabel }:
               className={`ng-chip ${config.turnLimit === t ? "active" : ""}`}
               onClick={() => set({ turnLimit: t })}
             >
-              {t === null ? "No limit" : `${t} turns`}
+              {t === null ? "No limit" : `${t} cycles`}
             </button>
           ))}
         </div>
         <p className="muted small ng-note">
           Conquer every rival or complete a {CONTENT.buildings.keystone?.name ?? "Keystone Gate"}
-          {config.turnLimit !== null ? `; after ${config.turnLimit} turns the best score wins.` : "."}
+          {config.turnLimit !== null ? `; after ${config.turnLimit} cycles the best score wins.` : "."}
         </p>
 
         <details className="ng-advanced">

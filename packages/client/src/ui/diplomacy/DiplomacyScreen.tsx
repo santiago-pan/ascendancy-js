@@ -13,6 +13,7 @@ import {
 } from "@game/sim";
 import { PLAYER_ID } from "../../game/player";
 import { RESOURCE_STYLE, empireColor, hex } from "../../render/palette";
+import { fmtCycle } from "../../game/calendar";
 
 interface Props {
   game: GameState;
@@ -90,7 +91,7 @@ export function DiplomacyScreen({ game, onCommand, onClose }: Props) {
         <div className="panel diplo-offers">
           <h3>Offers to you</h3>
           {incoming.length === 0 ? (
-            <p className="muted small">None. Other empires' offers arrive at the end of a turn and last one turn.</p>
+            <p className="muted small">None. Other empires' offers arrive at the end of a cycle and stand for one cycle.</p>
           ) : (
             <ul>
               {incoming.map((p) => {
@@ -110,7 +111,7 @@ export function DiplomacyScreen({ game, onCommand, onClose }: Props) {
                     >
                       Accept
                     </button>
-                    <span className="muted tiny"> lapses if not taken up this turn</span>
+                    <span className="muted tiny"> lapses if not taken up this cycle</span>
                   </li>
                 );
               })}
@@ -124,7 +125,7 @@ export function DiplomacyScreen({ game, onCommand, onClose }: Props) {
               {outgoing.map((p) => (
                 <li key={`${p.to}-${p.treaty}`} className="muted small">
                   {TREATY_NAME[p.treaty]} to {name(p.to)} ·{" "}
-                  {p.turn >= game.turn ? "sent when the turn ends" : "awaiting their answer"}
+                  {p.turn >= game.turn ? "sent at the end of the cycle" : "awaiting their answer"}
                 </li>
               ))}
             </ul>
@@ -172,7 +173,7 @@ function EmpireCard({ game, empire, onCommand }: { game: GameState; empire: Empi
         <>
           <div className="diplo-row">
             <span className={`stance-badge ${r.stance}`}>{STANCE_TEXT[r.stance]}</span>
-            <span className="muted tiny">since turn {r.since}</span>
+            <span className="muted tiny">since {fmtCycle(r.since)}</span>
             <AttitudeBar value={feel} />
           </div>
           <div className="diplo-row">
@@ -254,7 +255,7 @@ function Actions({
                   { type: "ProposeTreaty", to: empire.id, treaty: t },
                   `Offer ${TREATY_NAME[t].toLowerCase()} (${rules.treatyCost[t]})`,
                   "",
-                  `${TREATY_TEXT[t]} Costs ${rules.treatyCost[t]} influence; they answer next turn.`,
+                  `${TREATY_TEXT[t]} Costs ${rules.treatyCost[t]} influence; they answer next cycle.`,
                 ),
         )}
       </div>

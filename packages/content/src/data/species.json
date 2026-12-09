@@ -45,7 +45,7 @@
     "name": "Myrrhid",
     "description": "Shipwrights who grow their hulls instead of building them.",
     "ability": "livingShips",
-    "abilityText": "Ships heal completely every turn, wherever they are.",
+    "abilityText": "Ships heal completely every cycle, wherever they are.",
     "personality": "builder"
   },
   "quorra": {

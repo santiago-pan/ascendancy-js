@@ -121,7 +121,7 @@ export function ShipDesigner({ game, onCommand, onClose }: Props) {
                   <button className={`row ${viewing === d.id ? "active" : ""}`} onClick={() => load(d)}>
                     <span>{d.name}</span>
                     <span className="muted small">
-                      {CONTENT.parts[d.hull]!.name} · {s.cost} ind · {s.speed} ly/t
+                      {CONTENT.parts[d.hull]!.name} · {s.cost} ind · {s.speed} ly/cycle
                     </span>
                   </button>
                 </li>
@@ -177,7 +177,7 @@ export function ShipDesigner({ game, onCommand, onClose }: Props) {
             <dd>{stats.cost} industry</dd>
             <dt>Speed</dt>
             <dd>
-              {stats.speed} ly/turn{" "}
+              {stats.speed} ly/cycle{" "}
               <span className="muted small">
                 ({stats.thrust} thrust ÷ mass {stats.mass})
               </span>

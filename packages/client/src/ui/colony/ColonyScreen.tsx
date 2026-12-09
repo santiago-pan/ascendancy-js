@@ -27,6 +27,7 @@ import { updateSettings, useSettings } from "../../game/settings";
 import { RESOURCE_STYLE, STAR_COLORS, buildingStyle, capitalize, empireColor, hex } from "../../render/palette";
 import { GlobeMap } from "./GlobeMap";
 import { HexMap, formatDelta } from "./HexMap";
+import { fmtCycles } from "../../game/calendar";
 
 interface Props {
   /** The preview state: committed game plus this turn's pending orders. */
@@ -344,7 +345,7 @@ function ShipyardPanel({ game, colony, onCommand }: { game: GameState; colony: C
                   <span className="build-name">{d.name}</span>
                   <span className="muted small build-cost">{s.cost} ind</span>
                   <span className="small build-stats">
-                    {s.speed} ly/turn{s.attack ? ` · attack ${s.attack}` : ""}
+                    {s.speed} ly/cycle{s.attack ? ` · attack ${s.attack}` : ""}
                     {s.colonize ? " · colony pod" : ""}
                     {s.sensor ? ` · sensors ${s.sensor}` : ""}
                   </span>
@@ -377,7 +378,7 @@ function QueuePanel({
       <h3>Construction queue</h3>
       {trade > 0 && (
         <p className="muted tiny">
-          {industry} industry a turn, with +{trade}% from trade
+          {industry} industry a cycle, with +{trade}% from trade
         </p>
       )}
       {colony.queue.length === 0 ? (
@@ -401,7 +402,7 @@ function QueuePanel({
                     <div className="bar-fill" style={{ width: `${pct}%`, background: RESOURCE_STYLE.industry.color }} />
                   </div>
                 </span>
-                <span className="muted small">{eta === Infinity ? "never" : `${eta} turn${eta === 1 ? "" : "s"}`}</span>
+                <span className="muted small">{fmtCycles(eta)}</span>
                 <button className="link cancel" onClick={() => onCancel(i)} aria-label="Cancel">
                   ×
                 </button>

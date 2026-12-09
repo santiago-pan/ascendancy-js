@@ -2,6 +2,7 @@ import { CONTENT } from "@game/content";
 import { useEffect, useRef } from "react";
 import { AUTOSAVE, listSaves } from "../../game/saves";
 import { Backdrop } from "./Backdrop";
+import { fmtCycle } from "../../game/calendar";
 
 interface Props {
   onContinue(): void;
@@ -33,7 +34,7 @@ export function TitleScreen({ onContinue, onNewGame, onLoad, onSettings }: Props
             <button ref={first} className="menu-item primary-item" onClick={onContinue} data-sfx="select">
               <span className="menu-label">Continue</span>
               <span className="menu-sub">
-                {CONTENT.species[autosave.species]?.name ?? "Your empire"} · turn {autosave.turn}
+                {CONTENT.species[autosave.species]?.name ?? "Your empire"} · {fmtCycle(autosave.turn)}
               </span>
             </button>
           )}

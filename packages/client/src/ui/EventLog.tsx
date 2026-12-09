@@ -108,7 +108,7 @@ function describe(game: GameState, e: TurnEvent): Line | null {
         ...(e.by === PLAYER_ID ? {} : { tone: "bad" as const }),
       };
     case "ProposalReceived":
-      return { text: `${empireName(game, e.from)} offers ${TREATY_NAME[e.treaty].toLowerCase()} — answer this turn`, diplomacy: true };
+      return { text: `${empireName(game, e.from)} offers ${TREATY_NAME[e.treaty].toLowerCase()} — answer this cycle`, diplomacy: true };
     case "ProposalExpired":
       return { text: `${empireName(game, e.to)} let your ${TREATY_NAME[e.treaty].toLowerCase()} offer lapse` };
     case "GiftReceived":
@@ -152,7 +152,7 @@ export function EventLog(props: Props) {
       <button className="close" onClick={onClose} aria-label="Close report">
         ×
       </button>
-      <h3>Turn {turn} report</h3>
+      <h3>Cycle {turn} report</h3>
       {lines.length === 0 ? (
         <p className="muted small">Nothing to report.</p>
       ) : (

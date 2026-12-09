@@ -10,12 +10,12 @@ An original turn-based space strategy game: a 3D star cluster joined by star lan
 
 | | |
 |---|---|
-| ![Choosing a species on the new-game screen](docs/screenshots/new-game.webp) | ![The star cluster at turn 81, with a fleet's orders open](docs/screenshots/cluster.webp) |
+| ![Choosing a species on the new-game screen](docs/screenshots/new-game.webp) | ![The star cluster in cycle 81, with a fleet's orders open](docs/screenshots/cluster.webp) |
 | **New game.** Eight species, each with its own trait and home world. | **The cluster.** Empires, fleets and star lanes on a 3D map. |
 | ![A colony's surface as a globe of hex tiles](docs/screenshots/colony.webp) | ![A star system with its planets in orbit](docs/screenshots/system.webp) |
 | **Colonies.** Build tile by tile on a globe you can turn and zoom. | **Systems.** Each star's planets, their orbits and who holds them. |
 | ![The research web](docs/screenshots/research.webp) | ![The ship designer](docs/screenshots/designer.webp) |
-| **Research.** A web of techs across four branches, with how many turns each one takes. | **Ship design.** Fit hulls with drives, weapons, shields and armour. |
+| **Research.** A web of techs across four branches, with how many cycles each one takes. | **Ship design.** Fit hulls with drives, weapons, shields and armour. |
 
 ## Layout
 
@@ -48,9 +48,9 @@ npm run tournament -w @game/ai -- 4 medium 200 4   # games, cluster size, turns,
 
 It prints each empire's species, colonies, ships, research and output; the battles, invasions, wars and treaties; where every pair of empires stands at the end; and how long the AI took to plan.
 
-Opening the client with no hash shows the title screen, with Continue (from the autosave), New game, Load game and Settings. The URL hash holds a game's setup (`#seed=abc&size=medium&empires=4&species=krosk&difficulty=hostile&turns=250`; species, difficulty and turns are optional), so a link starts the same game for anyone.
+Opening the client with no hash shows the title screen, with Continue (from the autosave), New game, Load game and Settings. The URL hash holds a game's setup (`#seed=abc&size=medium&empires=4&species=krosk&difficulty=hostile&turns=250`; species, difficulty and turns are optional; `turns` is the time limit in cycles), so a link starts the same game for anyone.
 
-A game is won by eliminating every rival, by completing a Keystone Gate (the last tech in the society branch unlocks it, and everyone is told when one is started), or, with a turn limit, on score. Games autosave every turn; the Save / load menu keeps named saves in the browser and exports or imports them as files.
+A game is won by eliminating every rival, by completing a Keystone Gate (the last tech in the society branch unlocks it, and everyone is told when one is started), or, with a time limit, on score. Time is counted in cycles: one cycle is one turn, in which fleets fly, colonies build, labs research and battles are fought. Games autosave every cycle; the Save / load menu keeps named saves in the browser and exports or imports them as files.
 
 In game: <kbd>R</kbd> research, <kbd>D</kbd> ship designer, <kbd>E</kbd> diplomacy, <kbd>Esc</kbd> back, <kbd>?</kbd> all the controls.
 

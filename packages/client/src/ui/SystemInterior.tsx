@@ -121,7 +121,7 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
                   {!colony &&
                     (settling ? (
                       <p className="small">
-                        {settling.name} settles here when the turn ends.{" "}
+                        {settling.name} settles here at the end of the cycle.{" "}
                         <button
                           className="link"
                           onClick={() => onCommand({ type: "MoveFleet", fleetId: settling.id, to: settling.systemId })}

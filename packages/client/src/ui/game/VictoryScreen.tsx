@@ -2,6 +2,7 @@ import { CONTENT } from "@game/content";
 import { type GameState, standings } from "@game/sim";
 import { PLAYER_ID } from "../../game/player";
 import { empireColor, hex } from "../../render/palette";
+import { fmtCycle } from "../../game/calendar";
 
 interface Props {
   game: GameState;
@@ -12,7 +13,7 @@ interface Props {
 const HOW = {
   conquest: "by conquest: every rival is gone",
   ascension: "by waking a Keystone Gate",
-  score: "on score, when the turn limit was reached",
+  score: "on score, when time ran out",
 } as const;
 
 /** How the game ended, and where everyone finished. */
@@ -25,7 +26,7 @@ export function VictoryScreen({ game, onNewGame, onClose }: Props) {
       <div className={`modal panel victory ${won ? "won" : "lost"}`}>
         <h2>{won ? "Victory" : "Defeat"}</h2>
         <p>
-          {won ? "You won" : `${name(v.winner)} won`} {HOW[v.kind]}, on turn {v.turn}.
+          {won ? "You won" : `${name(v.winner)} won`} {HOW[v.kind]} in {fmtCycle(v.turn)}.
         </p>
         <table className="standings">
           <thead>

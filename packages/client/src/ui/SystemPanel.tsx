@@ -65,7 +65,7 @@ export function SystemPanel({ game, systemId, onSelectSystem, onEnter, onSelectF
                     <span>{f.name}</span>
                     <span className="muted small">
                       {f.ships.length} ship{f.ships.length === 1 ? "" : "s"}
-                      {f.route.length > 0 ? ` · leaving, ${fleetEta(game, f)}t` : ""}
+                      {f.route.length > 0 ? ` · leaving, ${fleetEta(game, f)}c` : ""}
                     </span>
                   </button>
                 ) : (

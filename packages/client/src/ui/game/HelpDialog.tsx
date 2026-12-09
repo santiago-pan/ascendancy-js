@@ -48,7 +48,7 @@ export function HelpDialog({ onClose }: { onClose(): void }) {
           </dl>
         </section>
       </div>
-      <p className="muted small">Orders take effect when you end the turn. Undo takes back the last one given this turn.</p>
+      <p className="muted small">Orders take effect when you end the cycle. Undo takes back the last one given this cycle. A cycle is one turn: fleets fly, colonies build, labs research and battles are fought.</p>
     </Modal>
   );
 }

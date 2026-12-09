@@ -92,7 +92,7 @@ export function EmpireLegend({ game, selectedFleet, onSelectSystem, onSelectFlee
                     ? "settling"
                     : f.route.length === 0
                       ? system(f.systemId)
-                      : `→ ${system(f.route.at(-1)!)} · ${fleetEta(game, f)}t`}
+                      : `→ ${system(f.route.at(-1)!)} · ${fleetEta(game, f)}c`}
                 </span>
               </button>
             </li>

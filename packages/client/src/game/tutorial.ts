@@ -32,7 +32,7 @@ export const COACH_STEPS: readonly CoachStep[] = [
     title: "Welcome, Governor",
     text:
       "This is your star cluster. Drag to turn it, scroll to zoom and right-drag to pan. Your stars are ringed in your colour. " +
-      "Everything you order happens when you end the turn, and every rival plans at the same moment.",
+      "Everything you order happens when you end the cycle, and every rival plans at the same moment.",
   },
   {
     id: "homeworld",
@@ -64,8 +64,8 @@ export const COACH_STEPS: readonly CoachStep[] = [
   },
   {
     id: "endTurn",
-    title: "End the turn",
-    text: "When your orders are in, press End turn. The report that follows links to everything that happened.",
+    title: "End the cycle",
+    text: "When your orders are in, press End cycle. A cycle is one turn: everyone moves, builds and fights at once. The report that follows links to everything that happened.",
     done: (c) => c.game.turn > c.startTurn,
   },
   {

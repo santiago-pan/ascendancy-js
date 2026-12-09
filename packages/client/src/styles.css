@@ -395,7 +395,9 @@ button.danger {
 .turn-number {
   font-weight: 700;
   font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
+
 
 .stock {
   font-size: 13px;

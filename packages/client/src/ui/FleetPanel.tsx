@@ -13,7 +13,7 @@ import {
   isStationary,
 } from "@game/sim";
 import { useEffect, useState } from "react";
-import { colorOf, empireName, fleetEta, knownColonies, myFleets, player, routeTo, turnsText } from "../game/knowledge";
+import { colorOf, empireName, fleetEta, knownColonies, myFleets, player, routeTo, travelText } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
 import { PLANET_COLORS, hex } from "../render/palette";
 
@@ -92,9 +92,9 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
       />
       <p className="fleet-status">
         {fleet.colonize !== null ? (
-          <>Settling {game.galaxy.planets[fleet.colonize]!.name} when the turn ends</>
+          <>Settling {game.galaxy.planets[fleet.colonize]!.name} at the end of the cycle</>
         ) : fleet.invade !== null ? (
-          <>Landing troops on {game.galaxy.planets[fleet.invade]!.name} when the turn ends</>
+          <>Landing troops on {game.galaxy.planets[fleet.invade]!.name} at the end of the cycle</>
         ) : fleet.route.length === 0 ? (
           <>
             Holding at{" "}
@@ -110,12 +110,12 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
             <button className="link" onClick={() => onSelectSystem(destination)}>
               {system(destination)}
             </button>{" "}
-            <span className="muted">· {turnsText(eta)}</span>
+            <span className="muted">· {travelText(eta)}</span>
           </>
         )}
       </p>
       <p className="muted small">
-        Speed {stats.speed} ly/turn{stats.attack > 0 ? ` · attack ${stats.attack}` : ""}
+        Speed {stats.speed} ly/cycle{stats.attack > 0 ? ` · attack ${stats.attack}` : ""}
         {stats.sensor > 0 ? ` · sensors ${stats.sensor} jump${stats.sensor > 1 ? "s" : ""}` : ""}
         {stats.troops > 0 ? ` · ${stats.troops} troops` : ""}
       </p>
@@ -135,7 +135,7 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
               </span>
               <span className="muted small">
                 {damage > 0 ? <span className="warn">hp {maxHp - damage}/{maxHp} · </span> : `hp ${maxHp} · `}
-                {s.speed} ly/t{s.attack ? ` · atk ${s.attack}` : ""}
+                {s.speed} ly/cycle{s.attack ? ` · atk ${s.attack}` : ""}
                 {s.colonize ? " · colony pod" : ""}
                 {s.sensor ? " · scanner" : ""}
                 {s.troops ? ` · ${s.troops} troops` : ""}
@@ -157,7 +157,7 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
       <h3>Orders</h3>
       {plan ? (
         <button className="primary" onClick={() => onCommand({ type: "MoveFleet", fleetId: fleet.id, to: target! })}>
-          Send to {system(target!)} · {turnsText(plan.turns)}
+          Send to {system(target!)} · {travelText(plan.turns)}
           <span className="muted"> · {plan.route.length} jump{plan.route.length === 1 ? "" : "s"}</span>
         </button>
       ) : (

@@ -14,6 +14,7 @@ import { PLAYER_ID } from "../../game/player";
 import { RESOURCE_STYLE } from "../../render/palette";
 import { BRANCH_GLYPH, Glyph, TechIcon } from "./TechIcon";
 import { BRANCH_STYLE, describeTech } from "./techText";
+import { fmtCycle, fmtCycles } from "../../game/calendar";
 
 interface Props {
   game: GameState;
@@ -122,7 +123,7 @@ export function TechScreen({ game, onCommand, onClose }: Props) {
             <span className="small" style={{ color: RESOURCE_STYLE.research.color }}>
               Research
             </span>
-            <strong>+{income}/turn</strong>
+            <strong>+{income}/cycle</strong>
           </div>
           <div className="stat">
             <span className="muted small">Banked</span>
@@ -255,7 +256,7 @@ export function TechScreen({ game, onCommand, onClose }: Props) {
                           className={`tech-eta ${qi >= 0 ? "queued" : ""}`}
                           title={
                             qi >= 0
-                              ? "Turns until done, in queue order"
+                              ? "Cycles until done, in queue order"
                               : prereqs > 0
                                 ? `If researched next, with ${prereqs} prerequisite${prereqs === 1 ? "" : "s"} first`
                                 : "If researched next"
@@ -314,7 +315,7 @@ export function TechScreen({ game, onCommand, onClose }: Props) {
                     <button className="link" onClick={() => setSelected(id)}>
                       {t.name}
                     </button>
-                    <span className="muted small" title={`Ready on turn ${game.turn + etas[i]!}`}>
+                    <span className="muted small" title={`Ready in ${fmtCycle(game.turn + etas[i]!)}`}>
                       {fmtTurns(etas[i]!)}
                     </span>
                     <button
@@ -340,10 +341,7 @@ export function TechScreen({ game, onCommand, onClose }: Props) {
   );
 }
 
-function fmtTurns(turns: number): string {
-  if (!Number.isFinite(turns)) return "never";
-  return `${turns} turn${turns === 1 ? "" : "s"}`;
-}
+const fmtTurns = (turns: number) => fmtCycles(turns);
 
 function roman(n: number): string {
   return ["I", "II", "III", "IV", "V", "VI"][n - 1] ?? String(n);
@@ -448,8 +446,8 @@ function TechDetails(p: {
                 {!Number.isFinite(p.queueEta ?? next)
                   ? "No research income: build Research Spires to make progress"
                   : p.queueEta !== null
-                    ? `in queue order · ready on turn ${p.game.turn + p.queueEta}`
-                    : `if researched next · ready on turn ${p.game.turn + next}`}
+                    ? `in queue order · ready in ${fmtCycle(p.game.turn + p.queueEta)}`
+                    : `if researched next · ready in ${fmtCycle(p.game.turn + next)}`}
               </span>
             </div>
           </div>
@@ -458,7 +456,7 @@ function TechDetails(p: {
               <b>{p.cost}</b> research{discounted && <span className="discount"> (half price: a contact knows it)</span>}
             </span>
             <span>
-              <b>+{p.income}</b> per turn
+              <b>+{p.income}</b> a cycle
             </span>
             {p.queueEta !== null && next !== p.queueEta && (
               <span>
@@ -483,7 +481,7 @@ function TechDetails(p: {
                   <button className="link" onClick={() => p.onSelect(s.tech)}>
                     {st.name}
                   </button>
-                  <span className="muted tiny">{Number.isFinite(s.turns) ? `turn ${p.game.turn + s.turns}` : "never"}</span>
+                  <span className="muted tiny">{Number.isFinite(s.turns) ? fmtCycle(p.game.turn + s.turns) : "never"}</span>
                   {i < plan.length - 1 && <span className="plan-line" />}
                 </li>
               );

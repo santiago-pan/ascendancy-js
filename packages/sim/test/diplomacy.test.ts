@@ -116,7 +116,7 @@ describe("treaties", () => {
     empire(s, "a").stockpile.influence = 100;
     const offered = applyOrders(s, [{ empireId: "a", commands: [{ type: "ProposeTreaty", to: "b", treaty: "peace" }] }]).state;
     expect(rejected(offered, "b", { type: "AcceptProposal", from: "a", treaty: "peace" })).toMatchObject({
-      reason: "the offer arrives at the end of the turn",
+      reason: "the offer arrives at the end of the cycle",
     });
     let r = turn(s, { a: [{ type: "ProposeTreaty", to: "b", treaty: "peace" }] });
     r = turn(r.state);

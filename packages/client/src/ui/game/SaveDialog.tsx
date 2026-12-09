@@ -13,6 +13,7 @@ import {
   writeSave,
 } from "../../game/saves";
 import type { GameConfig } from "../../game/setup";
+import { fmtCycle } from "../../game/calendar";
 
 interface Props {
   /** The game in progress, if there is one: it can be saved. */
@@ -77,7 +78,7 @@ export function SaveDialog({ current, onLoad, onClose }: Props) {
                 <div>
                   <strong>{s.id === AUTOSAVE ? "Autosave" : s.name}</strong>
                   <div className="muted tiny">
-                    {CONTENT.species[s.species]?.name ?? "?"} · turn {s.turn} · {s.config.size} cluster · {when(s.savedAt)}
+                    {CONTENT.species[s.species]?.name ?? "?"} · {fmtCycle(s.turn)} · {s.config.size} cluster · {when(s.savedAt)}
                   </div>
                 </div>
                 <button className="primary" onClick={() => attempt(() => {

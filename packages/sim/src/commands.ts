@@ -354,7 +354,7 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
     case "AcceptProposal": {
       const p = state.proposals.find((x) => x.from === command.from && x.to === empireId && x.treaty === command.treaty);
       if (!p) return fail("no such offer");
-      if (p.turn >= state.turn) return fail("the offer arrives at the end of the turn");
+      if (p.turn >= state.turn) return fail("the offer arrives at the end of the cycle");
       if (!activeOther(state, empireId, command.from)) return fail("no such empire");
       const problem = treatyProblem(findRelation(state, empireId, command.from), command.treaty);
       return problem ? fail(problem) : ok;

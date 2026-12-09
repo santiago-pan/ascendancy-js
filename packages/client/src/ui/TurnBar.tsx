@@ -21,7 +21,7 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch,
   return (
     <div className="turnbar panel">
       <div className="turn-number">
-        Turn {game.turn}
+        Cycle {game.turn}
         {game.turnLimit !== null && <span className="muted small"> / {game.turnLimit}</span>}
       </div>
       <button className="research-button" onClick={onOpenResearch} title="Open research (R)">
@@ -30,7 +30,7 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch,
           <>
             {CONTENT.techs[head]!.name}{" "}
             <span className="muted">
-              · {Number.isFinite(eta) ? `${eta}t` : "never"}
+              · {Number.isFinite(eta) ? `${eta}c` : "never"}
             </span>
           </>
         ) : (
@@ -44,11 +44,11 @@ export function TurnBar({ game, pendingCount, onUndo, onEndTurn, onOpenResearch,
         Diplomacy <span style={{ color: RESOURCE_STYLE.influence.color }}>{me.stockpile.influence}</span>
         {offers > 0 && <span className="badge">{offers}</span>}
       </button>
-      <button onClick={onUndo} disabled={pendingCount === 0} title="Undo your last order this turn">
+      <button onClick={onUndo} disabled={pendingCount === 0} title="Undo your last order this cycle">
         Undo{pendingCount > 0 ? ` (${pendingCount})` : ""}
       </button>
       <button className="end-turn" data-sfx="none" onClick={onEndTurn} disabled={game.victory !== null}>
-        {game.victory ? "Game over" : "End turn"}
+        {game.victory ? "Game over" : "End cycle"}
       </button>
     </div>
   );
