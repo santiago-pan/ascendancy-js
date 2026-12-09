@@ -278,6 +278,10 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         else if (mode.kind === "system") backToMap();
         else if (selectedFleet !== null) setSelectedFleet(null);
         else setSelectedSystem(null);
+      } else if (e.key === "Enter" && e.shiftKey) {
+        // Shift+Enter ends the cycle; a held key doesn't end several.
+        e.preventDefault();
+        if (!e.repeat) endTurn();
       } else if (e.key === "Enter" && mode.kind === "map" && selectedSystem !== null && colonyPlanet === null && !overlay) {
         enterSystem(selectedSystem);
       } else if (e.key === "r" || e.key === "R") {
@@ -290,7 +294,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay, setupOpen, savesOpen, settingsOpen, helpOpen]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay, endTurn, setupOpen, savesOpen, settingsOpen, helpOpen]);
 
   const overlayOpen = techOpen || designerOpen || diplomacyOpen || battle !== null;
   const coach = useMemo<CoachContext>(
@@ -459,6 +463,11 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         onOpenResearch={() => openOverlay(techOpen ? null : "tech")}
         onOpenDesigner={() => openOverlay(designerOpen ? null : "designer")}
         onOpenDiplomacy={() => openOverlay(diplomacyOpen ? null : "diplomacy")}
+        onOpenColony={openColony}
+        onSelectFleet={(id) => {
+          backToMap();
+          selectFleet(id);
+        }}
       />
     </div>
   );

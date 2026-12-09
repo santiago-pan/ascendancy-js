@@ -52,7 +52,7 @@ Opening the client with no hash shows the title screen, with Continue (from the 
 
 A game is won by eliminating every rival, by completing a Keystone Gate (the last tech in the society branch unlocks it, and everyone is told when one is started), or, with a time limit, on score. Time is counted in cycles: one cycle is one turn, in which fleets fly, colonies build, labs research and battles are fought. Games autosave every cycle; the Save / load menu keeps named saves in the browser and exports or imports them as files.
 
-In game: <kbd>R</kbd> research, <kbd>D</kbd> ship designer, <kbd>E</kbd> diplomacy, <kbd>Esc</kbd> back, <kbd>?</kbd> all the controls.
+In game: <kbd>Shift</kbd>+<kbd>Enter</kbd> ends the cycle (hover End cycle for reminders of anything left to do), <kbd>R</kbd> research, <kbd>D</kbd> ship designer, <kbd>E</kbd> diplomacy, <kbd>Esc</kbd> back, <kbd>?</kbd> all the controls.
 
 New players get a coach: tips that move on as you do what they suggest. Settings (top bar) cover volume, music and sound effects, reduced motion (it follows the system setting by default), a colour-blind-safe set of empire colours, and restarting the tips. They're kept in the browser.
 

@@ -4,6 +4,7 @@ const KEYS: [string, string][] = [
   ["R", "Research"],
   ["D", "Ship designer"],
   ["E", "Diplomacy"],
+  ["Shift+Enter", "End the cycle"],
   ["Enter", "Enter the selected star system"],
   ["Esc", "Close, go back or deselect"],
   ["?", "This list"],
