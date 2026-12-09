@@ -9,6 +9,7 @@ const KEYS: [string, string][] = [
   ["Esc", "Close, go back or deselect"],
   ["?", "This list"],
   ["Tab", "Move between buttons and fields"],
+  ["`", "Cheat console, for testing (type help)"],
 ];
 
 const MOUSE: [string, string][] = [

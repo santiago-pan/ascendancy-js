@@ -18,10 +18,11 @@ import {
   stepTurn,
 } from "@game/sim";
 import { CONTENT } from "@game/content";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { musicMood, turnCue } from "./audio/cues";
 import { installSound, sound } from "./audio/sound";
 import { PLAYER_ID } from "./game/player";
+import { runCheat } from "./game/cheats";
 import { AUTOSAVE, readSave, writeSave } from "./game/saves";
 import { reducedMotion, useSettings } from "./game/settings";
 import { type GameConfig, defaultConfig, randomSeed, readHash, toSetup, writeHash } from "./game/setup";
@@ -35,6 +36,7 @@ import { EventLog } from "./ui/EventLog";
 import { BattleScreen } from "./ui/battle/BattleScreen";
 import { DiplomacyScreen } from "./ui/diplomacy/DiplomacyScreen";
 import { FleetPanel } from "./ui/FleetPanel";
+import { CheatConsole } from "./ui/game/CheatConsole";
 import { HelpDialog } from "./ui/game/HelpDialog";
 import { SaveDialog } from "./ui/game/SaveDialog";
 import { SettingsDialog } from "./ui/game/SettingsDialog";
@@ -180,6 +182,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   const [autoRotate, setAutoRotate] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [cheatsOpen, setCheatsOpen] = useState(false);
   const settings = useSettings();
   const reduce = reducedMotion(settings);
 
@@ -244,6 +247,32 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   }, [game]);
 
   const issue = useCallback((command: Command) => setPending((p) => [...p, command]), []);
+
+  /**
+   * Run a cheat. It works on the game with this cycle's orders in, so they're
+   * kept, but can't be undone after. It reads the latest game through a ref, so
+   * cheats run back to back each see the one before.
+   */
+  const cheatScene = useRef({ view, here: null as SystemId | null, busy: false });
+  cheatScene.current = { view, here: mode.kind === "system" ? mode.systemId : selectedSystem, busy: fight !== null || battle !== null };
+  const cheat = useCallback((input: string): string[] => {
+    const scene = cheatScene.current;
+    if (scene.busy) return ["Not during a battle."];
+    const result = runCheat(scene.view, input, { playerId: PLAYER_ID, here: scene.here });
+    if (result.state) {
+      scene.view = result.state;
+      setGame(result.state);
+      setPending([]);
+    }
+    return result.lines;
+  }, []);
+
+  // Cheats from the browser console too: lanefall.cheat("research all").
+  useEffect(() => {
+    (window as unknown as { lanefall: unknown }).lanefall = {
+      cheat: (input: string) => console.log(cheat(input).join("\n")),
+    };
+  }, [cheat]);
 
   /** The turn is resolved: show its results. */
   const finishTurn = useCallback(
@@ -338,6 +367,11 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
       if (setupOpen || savesOpen || settingsOpen || helpOpen) return;
       // The battle screen has its own keys.
       if (fight || battle) return;
+      if (e.key === "`") {
+        e.preventDefault();
+        setCheatsOpen(true);
+        return;
+      }
       if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
         setHelpOpen(true);
         return;
@@ -518,6 +552,8 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
+
+      {cheatsOpen && !fight && !battle && <CheatConsole onRun={cheat} onClose={() => setCheatsOpen(false)} />}
 
       {setupOpen && (
         <SetupScreen
