@@ -4,6 +4,7 @@ export type PickResult =
   | { kind: "system"; id: number }
   | { kind: "planet"; id: number }
   | { kind: "fleet"; id: number }
+  | { kind: "combatant"; key: string }
   | null;
 
 /** One 3D screen (the cluster map, a system). GameRenderer shows one at a time. */

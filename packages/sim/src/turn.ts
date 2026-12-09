@@ -6,7 +6,8 @@ import { growthPhase, productionPhase } from "./colony/phases";
 import type { ColonyYield } from "./colony/yield";
 import { type Command, type CommandBatch, applyCommand, validateCommand } from "./commands";
 import type { PlanetId, SystemId } from "./galaxy/types";
-import type { BattleReport } from "./combat/battle";
+import type { BattlePlan, BattleReport } from "./combat/battle";
+import { BattleOrdersNeeded, type PendingBattle } from "./combat/pending";
 import { combatPhase, invasionPhase } from "./combat/phases";
 import { colonizationPhase, movementPhase } from "./ships/phases";
 import type { DesignId, FleetId } from "./ships/types";
@@ -97,6 +98,8 @@ export interface TurnContext {
   colonyYields: Map<PlanetId, ColonyYield>;
   /** Colonies whose defences were knocked out in battle this turn. */
   suppressed: Set<PlanetId>;
+  /** Empires that command their own battles, with their plans by system id. */
+  battlePlans: Map<EmpireId, Readonly<Record<string, BattlePlan>>>;
 }
 
 /** A phase mutates the draft state. It must be deterministic given (draft, ctx.rng). */
@@ -202,8 +205,10 @@ function checkBatches(batches: readonly CommandBatch[]): void {
   }
 }
 
-function newContext(draft: GameState): TurnContext {
-  return { rng: Rng.fromState(draft.rng), events: [], colonyYields: new Map(), suppressed: new Set() };
+function newContext(draft: GameState, batches: readonly CommandBatch[] = []): TurnContext {
+  const battlePlans = new Map<EmpireId, Readonly<Record<string, BattlePlan>>>();
+  for (const b of batches) if (b.battles) battlePlans.set(b.empireId, b.battles);
+  return { rng: Rng.fromState(draft.rng), events: [], colonyYields: new Map(), suppressed: new Set(), battlePlans };
 }
 
 /**
@@ -222,6 +227,8 @@ export function applyOrders(state: GameState, batches: readonly CommandBatch[]):
 /**
  * Resolve one turn. Pure: the input state is not modified.
  * Every empire submits at most one batch; empires that submit nothing just pass.
+ * A batch with battle plans whose battle runs past them throws
+ * BattleOrdersNeeded; use `stepTurn` to play such battles round by round.
  */
 export function resolveTurn(
   state: GameState,
@@ -231,7 +238,7 @@ export function resolveTurn(
   checkBatches(batches);
   if (state.victory) throw new Error("the game is over");
   const draft = cloneData(state);
-  const ctx = newContext(draft);
+  const ctx = newContext(draft, batches);
 
   ordersPhase(batches)(draft, ctx);
   for (const phase of phases) phase(draft, ctx);
@@ -239,4 +246,27 @@ export function resolveTurn(
   draft.rng = ctx.rng.getState();
   draft.turn += 1;
   return { state: draft, events: ctx.events };
+}
+
+/** A turn that either finished, or stopped at a battle round that needs orders. */
+export type TurnStep =
+  | { kind: "done"; result: TurnResult }
+  | { kind: "battle"; battle: PendingBattle; finished: BattleReport[] };
+
+/**
+ * Resolve a turn in which some empires command their own battles: their
+ * batches carry `battles`, a plan per system (an empty object to begin). When
+ * a battle reaches a round with no orders yet, this stops and returns the
+ * battle as it stands; add that round's orders to the plan and call it again
+ * with the same batches. The sim is deterministic, so each call replays the
+ * turn up to the same point and the final result is exactly what
+ * resolveTurn gives for the finished plans.
+ */
+export function stepTurn(state: GameState, batches: readonly CommandBatch[], phases: readonly Phase[] = TURN_PHASES): TurnStep {
+  try {
+    return { kind: "done", result: resolveTurn(state, batches, phases) };
+  } catch (e) {
+    if (e instanceof BattleOrdersNeeded) return { kind: "battle", battle: e.battle, finished: e.finished };
+    throw e;
+  }
 }

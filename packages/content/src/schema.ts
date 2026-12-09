@@ -194,7 +194,18 @@ export const PartSchema = z.discriminatedUnion("category", [
     structure: posInt(),
   }),
   z.object({ ...partBase, category: z.literal("drive"), /** Lane distance per turn, per unit of hull mass. */ thrust: posInt() }),
-  z.object({ ...partBase, category: z.literal("weapon"), attack: posInt() }),
+  z.object({
+    ...partBase,
+    category: z.literal("weapon"),
+    /** Damage of a hit, before shields. */
+    attack: posInt(),
+    /** Chance to hit, from 0 to 1; the combat rules' default if left out. */
+    accuracy: z.number().min(0).max(1).optional(),
+    /** Points of the target's shield it ignores. */
+    pierce: nonNegInt().optional(),
+    /** Points of shield each hit strips from the target for the rest of the battle. */
+    drain: nonNegInt().optional(),
+  }),
   z.object({ ...partBase, category: z.literal("shield"), shield: posInt() }),
   z.object({ ...partBase, category: z.literal("armor"), armor: posInt() }),
   z.object({
@@ -226,6 +237,10 @@ export const CombatRulesSchema = z.object({
   maxRounds: posInt(),
   /** Every hit does at least this much, however strong the shield. */
   minDamage: nonNegInt(),
+  /** Chance to hit for colony guns, and weapons that don't give their own. */
+  accuracy: z.number().min(0).max(1),
+  /** Guns firing at an evading ship hit this much less often (a multiplier on their accuracy). */
+  evadeFactor: z.number().min(0).max(1),
   /** Each point of population adds this many troops to a colony's garrison. */
   troopsPerPop: nonNegInt(),
   /** Hit points ships regain per turn away from their own colonies. At one they're fully repaired. */

@@ -1,6 +1,15 @@
 import { CONTENT } from "@game/content";
 import { describe, expect, it } from "vitest";
-import { type Combatant, battleLikely, fight } from "../src/combat/battle";
+import {
+  type BattlePlan,
+  type Combatant,
+  type Gun,
+  type RoundOrders,
+  autoOrders,
+  battleLikely,
+  battleStateAt,
+  fight,
+} from "../src/combat/battle";
 import { colonyDefense, garrison } from "../src/combat/defense";
 import type { Command } from "../src/commands";
 import { laneAdjacency } from "../src/galaxy/graph";
@@ -10,14 +19,23 @@ import { findFleet, spawnFleet } from "../src/ships/fleet";
 import { shortestPath } from "../src/ships/route";
 import type { Fleet } from "../src/ships/types";
 import { type Empire, type GameState, createGame, findColony } from "../src/state";
-import { type TurnEvent, applyOrders, resolveTurn } from "../src/turn";
+import { type TurnEvent, applyOrders, resolveTurn, stepTurn } from "../src/turn";
 import { withLaneShips } from "./helpers";
 
 const rules = CONTENT.combat;
 
-function unit(key: string, empireId: string, weapons: number[], hp: number, shield = 0): Combatant {
-  return { key, empireId, kind: "ship", name: key, weapons, shield, maxHp: hp, hp };
+/** A gun that never misses, unless told otherwise. */
+function gun(damage: number, extra: Partial<Gun> = {}): Gun {
+  return { part: "test", name: "Test gun", damage, accuracy: 1, pierce: 0, drain: 0, ...extra };
 }
+
+function unit(key: string, empireId: string, weapons: (number | Gun)[], hp: number, shield = 0, kind: Combatant["kind"] = "ship"): Combatant {
+  const guns = weapons.map((w) => (typeof w === "number" ? gun(w) : w));
+  return { key, empireId, kind, name: key, hull: kind === "ship" ? "hull_small" : null, guns, shield, maxHp: hp, hp };
+}
+
+/** A colony-like target: it can't evade. */
+const post = (key: string, empireId: string, hp: number, shield = 0) => unit(key, empireId, [], hp, shield, "colony");
 
 /** Two empires at war. Their species have no say in combat, so the rules under test are the plain ones. */
 function game(seed = "combat-tests"): GameState {
@@ -56,7 +74,7 @@ const battles = (events: TurnEvent[]) => events.filter((e) => e.type === "Battle
 describe("battles", () => {
   it("are fought in simultaneous rounds until one side can't fire", () => {
     const a = unit("a1", "a", [3, 3], 10);
-    const b = unit("b1", "b", [], 10);
+    const b = post("b1", "b", 10);
     const report = fight(0, [a, b], Rng.fromSeed("x"), rules);
     expect(report.rounds).toHaveLength(2); // 6 damage a round against 10 hp
     expect(b.hp).toBe(0);
@@ -66,7 +84,7 @@ describe("battles", () => {
 
   it("let shields soak each hit down to the minimum damage", () => {
     const a = unit("a1", "a", [3], 100);
-    const b = unit("b1", "b", [], 100, 5);
+    const b = post("b1", "b", 100, 5);
     const report = fight(0, [a, b], Rng.fromSeed("x"), rules);
     expect(report.rounds).toHaveLength(rules.maxRounds);
     expect(b.hp).toBe(100 - rules.maxRounds * rules.minDamage);
@@ -90,6 +108,59 @@ describe("battles", () => {
     const r1 = fight(0, make(), Rng.fromSeed("same"), rules);
     const r2 = fight(0, make(), Rng.fromSeed("same"), rules);
     expect(r2).toEqual(r1);
+  });
+
+  it("can miss: each shot rolls against the gun's accuracy", () => {
+    const a = unit("a1", "a", [gun(1, { accuracy: 0.5 })], 100);
+    const report = fight(0, [a, post("b1", "b", 100)], Rng.fromSeed("misses"), rules);
+    const shots = report.rounds.flatMap((r) => r.shots);
+    expect(shots.some((x) => x.hit) && shots.some((x) => !x.hit)).toBe(true);
+    expect(shots.filter((x) => !x.hit).every((x) => x.damage === 0)).toBe(true);
+  });
+
+  it("make evading ships harder to hit, and they hold their fire", () => {
+    const hits = (evade: boolean) => {
+      const a = unit("a1", "a", [gun(1, { accuracy: 0.8 })], 100);
+      const b = unit("b1", "b", [1], 1000);
+      const report = fight(0, [a, b], Rng.fromSeed("evade"), { ...rules, maxRounds: 200 }, undefined, (e) =>
+        e === "b" ? { b1: { evade } } : "auto",
+      );
+      if (evade) expect(report.rounds.every((r) => r.evading.includes("b1") && r.shots.every((x) => x.from !== "b1"))).toBe(true);
+      const shots = report.rounds.flatMap((r) => r.shots).filter((x) => x.from === "a1");
+      return shots.filter((x) => x.hit).length / shots.length;
+    };
+    expect(hits(true)).toBeLessThan(hits(false) * 0.6);
+  });
+
+  it("fire where they're told, gun by gun; null holds a gun's fire, a bad target falls back", () => {
+    const a = unit("a1", "a", [2, 2, 2], 100);
+    const b1 = post("b1", "b", 100);
+    const b2 = post("b2", "b", 100);
+    const report = fight(0, [a, b1, b2], Rng.fromSeed("x"), { ...rules, maxRounds: 1 }, undefined, (e) =>
+      e === "a" ? { a1: { targets: ["b2", null, "nobody"] } } : "auto",
+    );
+    const shots = report.rounds[0]!.shots;
+    expect(shots.map((x) => [x.gun, x.to])).toEqual([
+      [0, "b2"],
+      [2, expect.stringMatching(/^b[12]$/)],
+    ]);
+  });
+
+  it("let piercing guns cut through shields, and ion guns wear them down", () => {
+    const pierce = fight(0, [unit("a1", "a", [gun(6, { pierce: 4 })], 50), post("b1", "b", 50, 5)], Rng.fromSeed("x"), { ...rules, maxRounds: 1 });
+    expect(pierce.rounds[0]!.shots[0]!.damage).toBe(5); // 6 against a shield of 5, 4 of it ignored
+    const ion = fight(0, [unit("a1", "a", [gun(4, { drain: 2 })], 50), post("b1", "b", 50, 5)], Rng.fromSeed("x"), { ...rules, maxRounds: 3 });
+    expect(ion.rounds.map((r) => r.shots[0]!.damage)).toEqual([1, 1, 3]); // shield 5, then 3, then 1
+    expect(battleStateAt(ion, 3).shield.b1).toBe(0);
+  });
+
+  it("concentrate fire on their own: guns finish a damaged enemy before moving on", () => {
+    const a = unit("a1", "a", [5, 5, 5], 50);
+    const hurt = unit("b1", "b", [3], 5);
+    const fresh = unit("b2", "b", [3], 40);
+    const orders = autoOrders("a", [a, hurt, fresh], { a1: 0, b1: 0, b2: 0 }, rules);
+    expect(orders.a1!.targets).toEqual(["b1", "b2", "b2"]);
+    expect(autoOrders("b", [a, post("p", "b", 10), unit("u", "b", [], 10)], {}, rules)).toMatchObject({ u: { evade: true } });
   });
 });
 
@@ -157,7 +228,7 @@ describe("the combat phase", () => {
       .find((id) => (shortestPath(s.galaxy, scout.systemId, id) ?? []).length >= 3)!;
     const path = shortestPath(s.galaxy, scout.systemId, target)!;
     const block = path[1]!; // the second system on the way, so the fleet would otherwise pass through
-    picket(s, "b", 1, block);
+    picket(s, "b", 3, block);
     let state = applyOrders(s, [{ empireId: "a", commands: [{ type: "MoveFleet", fleetId: scout.id, to: target }] }]).state;
     const events: TurnEvent[] = [];
     for (let i = 0; i < 10 && findFleet(state, scout.id); i++) {
@@ -169,6 +240,53 @@ describe("the combat phase", () => {
     // It stopped there and fought (and, being unarmed, lost), never reaching its target.
     expect(battles(events).some((e) => e.systemId === block)).toBe(true);
     expect(events.some((e) => e.type === "FleetArrived" && e.fleetId === scout.id)).toBe(false);
+  });
+});
+
+describe("battles a player commands", () => {
+  function setup() {
+    const s = game();
+    const home = empire(s, "b").homeSystemId;
+    picket(s, "a", 2, home);
+    picket(s, "b", 2, home);
+    return { s, home };
+  }
+
+  it("stop the turn at each round for orders, and end as resolveTurn would with the finished plan", () => {
+    const { s, home } = setup();
+    const plans: Record<string, BattlePlan> = {};
+    const batch = () => [{ empireId: "a", commands: [], battles: plans }];
+    let step = stepTurn(s, batch());
+    let rounds = 0;
+    while (step.kind === "battle") {
+      const { battle } = step;
+      expect([battle.empireId, battle.systemId, battle.round]).toEqual(["a", home, rounds]);
+      expect(battle.report.rounds).toHaveLength(rounds);
+      const alive = battle.report.combatants.filter((c) => battle.hp[c.key]! > 0);
+      const target = alive.find((c) => c.empireId === "b" && c.kind === "ship")!.key;
+      const orders: RoundOrders = {};
+      for (const c of alive) if (c.empireId === "a") orders[c.key] = { targets: c.guns.map(() => target) };
+      ((plans[String(home)] ??= []) as RoundOrders[]).push(orders);
+      rounds++;
+      step = stepTurn(s, batch());
+    }
+    expect(rounds).toBeGreaterThan(1);
+    const direct = resolveTurn(s, batch());
+    expect(checksum(step.result.state)).toBe(checksum(direct.state));
+    // Every shot of A's in the first round went where it was told.
+    const report = battles(step.result.events).find((e) => e.empireId === "a")!.report;
+    const first = (plans[String(home)] as RoundOrders[])[0]!;
+    const told = Object.values(first)[0]!.targets![0];
+    expect(report.rounds[0]!.shots.filter((x) => x.from in first).every((x) => x.to === told)).toBe(true);
+  });
+
+  it("can be left to the captains, and don't stop a turn for empires that don't command them", () => {
+    const { s, home } = setup();
+    expect(stepTurn(s, [{ empireId: "a", commands: [], battles: { [home]: "auto" } }]).kind).toBe("done");
+    expect(checksum(resolveTurn(s, [{ empireId: "a", commands: [], battles: { [home]: "auto" } }]).state)).toBe(
+      checksum(resolveTurn(s, []).state),
+    );
+    expect(() => resolveTurn(s, [{ empireId: "a", commands: [], battles: {} }])).toThrow(/needs orders/);
   });
 });
 
@@ -279,7 +397,7 @@ describe("a scripted war", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"fe2435dc"`);
+    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"40f4fd74"`);
   });
 });
 

@@ -3,9 +3,12 @@ import { designStats } from "../ships/design";
 import { findDesign, fleetStats, isStationary, removeFleet } from "../ships/fleet";
 import { atWar, hasAbility } from "../diplomacy/relations";
 import { findColony, findEmpire } from "../state";
+import { cloneData } from "../hash";
 import type { Phase } from "../turn";
-import { type Combatant, battleLikely, fight } from "./battle";
+import { type Combatant, type OrderSource, battleLikely, fight } from "./battle";
 import { colonyDefense, garrison } from "./defense";
+import { colonyGuns, designGuns } from "./guns";
+import { BattleOrdersNeeded } from "./pending";
 import { hostileArmedFleets } from "./presence";
 
 /**
@@ -14,6 +17,10 @@ import { hostileArmedFleets } from "./presence";
  * can't be destroyed, but one whose defences are knocked out is open to
  * invasion this turn. Afterwards ships repair: fully at their own colonies,
  * a little elsewhere.
+ *
+ * Empires whose batch carries battle plans command their own side: each round
+ * comes from the plan, and a round the plan doesn't cover yet stops the turn
+ * with BattleOrdersNeeded. Everyone else fights with the built-in tactics.
  */
 export const combatPhase: Phase = (draft, ctx) => {
   const rules = CONTENT.combat;
@@ -39,7 +46,8 @@ export const combatPhase: Phase = (draft, ctx) => {
           empireId: fleet.empireId,
           kind: "ship",
           name: `${design.name} · ${fleet.name}`,
-          weapons: s.weapons,
+          hull: design.hull,
+          guns: designGuns(design),
           shield: s.shield,
           maxHp: s.hp,
           hp: s.hp - ship.damage,
@@ -55,7 +63,8 @@ export const combatPhase: Phase = (draft, ctx) => {
         empireId: colony.empireId,
         kind: "colony",
         name: draft.galaxy.planets[colony.planetId]!.name,
-        weapons: d.guns,
+        hull: null,
+        guns: colonyGuns(colony),
         shield: d.shield,
         maxHp: d.structure,
         hp: d.structure,
@@ -66,7 +75,17 @@ export const combatPhase: Phase = (draft, ctx) => {
 
     // Only those at war with someone here take part; bystanders sit it out.
     const fighting = combatants.filter((c) => combatants.some((o) => hostile(c.empireId, o.empireId)));
-    const report = fight(systemId, fighting, ctx.rng, rules, hostile);
+    const orders: OrderSource = (empireId, snapshot) => {
+      const plans = ctx.battlePlans.get(empireId);
+      if (!plans) return "auto";
+      const plan = plans[String(systemId)];
+      if (plan === "auto") return "auto";
+      const round = plan?.[snapshot.round];
+      if (round) return round;
+      const earlier = ctx.events.flatMap((e) => (e.type === "Battle" && e.empireId === empireId ? [e.report] : []));
+      throw new BattleOrdersNeeded({ empireId, systemId, ...snapshot, report: cloneData(snapshot.report) }, earlier);
+    };
+    const report = fight(systemId, fighting, ctx.rng, rules, hostile, orders);
     for (const c of fighting) {
       if (c.kind === "colony") {
         if (c.hp === 0) ctx.suppressed.add(Number(c.key.slice(1)));

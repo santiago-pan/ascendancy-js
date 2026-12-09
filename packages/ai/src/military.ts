@@ -72,7 +72,8 @@ export function addColony(f: Force, colony: Colony): Force {
 /** Damage a force deals each round to targets with this shield. */
 export function damagePerRound(guns: readonly number[], shield: number): number {
   const min = CONTENT.combat.minDamage;
-  return guns.reduce((sum, g) => sum + Math.max(min, g - shield), 0);
+  // Guns miss now and then: count a typical hit rate.
+  return guns.reduce((sum, g) => sum + Math.max(min, g - shield), 0) * CONTENT.combat.accuracy;
 }
 
 /** How hard a force hits another, over how long it lasts: Lanchester's square law, roughly. */

@@ -1,6 +1,8 @@
 {
   "maxRounds": 10,
   "minDamage": 1,
+  "accuracy": 0.8,
+  "evadeFactor": 0.4,
   "troopsPerPop": 2,
   "fieldRepair": 6
 }

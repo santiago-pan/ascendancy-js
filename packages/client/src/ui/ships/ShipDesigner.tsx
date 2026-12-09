@@ -35,7 +35,12 @@ export function partSummary(p: Part): string {
     case "drive":
       return `thrust ${p.thrust}`;
     case "weapon":
-      return `attack ${p.attack}`;
+      return [
+        `attack ${p.attack}`,
+        `${Math.round((p.accuracy ?? CONTENT.combat.accuracy) * 100)}% to hit`,
+        ...(p.pierce ? [`pierces ${p.pierce} shield`] : []),
+        ...(p.drain ? [`strips ${p.drain} shield a hit`] : []),
+      ].join(" · ");
     case "shield":
       return `shield ${p.shield}`;
     case "armor":

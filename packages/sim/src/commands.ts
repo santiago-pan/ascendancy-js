@@ -1,3 +1,4 @@
+import type { BattlePlan } from "./combat/battle";
 import { isVictoryBuilding } from "./victory";
 import { type BuildingId, CONTENT, type PartId, TREATY_IDS, type TechId, type TreatyId } from "@game/content";
 import {
@@ -218,6 +219,11 @@ export interface GiftInfluence {
 export interface CommandBatch {
   empireId: EmpireId;
   commands: Command[];
+  /**
+   * Present when the empire commands its own battles this turn: a plan per
+   * system id. Without it, its ships fight with the built-in tactics.
+   */
+  battles?: Record<string, BattlePlan>;
 }
 
 export type ValidationResult = { ok: true } | { ok: false; reason: string };

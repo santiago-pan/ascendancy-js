@@ -2,7 +2,7 @@ import { CONTENT } from "@game/content";
 import type { BattleReport, GameState, TurnEvent } from "@game/sim";
 import { empireName } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
-import { battleOutcome } from "./battle/BattleViewer";
+import { battleOutcome } from "./battle/outcome";
 import { TREATY_NAME } from "./diplomacy/DiplomacyScreen";
 
 interface Props {

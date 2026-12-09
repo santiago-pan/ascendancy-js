@@ -1,7 +1,13 @@
 import { planTurn } from "@game/ai";
 import {
+  type BattlePlan,
   type BattleReport,
   type Command,
+  type CommandBatch,
+  type PendingBattle,
+  type RoundOrders,
+  type TurnResult,
+  type TurnStep,
   type FleetId,
   type GameState,
   type PlanetId,
@@ -9,8 +15,9 @@ import {
   type TurnEvent,
   applyOrders,
   createGame,
-  resolveTurn,
+  stepTurn,
 } from "@game/sim";
+import { CONTENT } from "@game/content";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { musicMood, turnCue } from "./audio/cues";
 import { installSound, sound } from "./audio/sound";
@@ -25,7 +32,7 @@ import { Coach } from "./ui/Coach";
 import { ColonyScreen } from "./ui/colony/ColonyScreen";
 import { EmpireLegend } from "./ui/EmpireLegend";
 import { EventLog } from "./ui/EventLog";
-import { BattleViewer } from "./ui/battle/BattleViewer";
+import { BattleScreen } from "./ui/battle/BattleScreen";
 import { DiplomacyScreen } from "./ui/diplomacy/DiplomacyScreen";
 import { FleetPanel } from "./ui/FleetPanel";
 import { HelpDialog } from "./ui/game/HelpDialog";
@@ -168,6 +175,8 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   const [designerOpen, setDesignerOpen] = useState(false);
   const [diplomacyOpen, setDiplomacyOpen] = useState(false);
   const [battle, setBattle] = useState<BattleReport | null>(null);
+  /** A battle the player is fighting while the turn resolves. */
+  const [fight, setFight] = useState<LiveBattle | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -236,44 +245,106 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
 
   const issue = useCallback((command: Command) => setPending((p) => [...p, command]), []);
 
+  /** The turn is resolved: show its results. */
+  const finishTurn = useCallback(
+    (result: TurnResult) => {
+      setGame(result.state);
+      try {
+        writeSave(result.state, config, "Autosave", AUTOSAVE);
+      } catch {
+        // A full storage only costs the autosave.
+      }
+      setPending([]);
+      setReport({
+        turn: game.turn,
+        events: result.events.filter(
+          (e) => (e.empireId === PLAYER_ID && e.type !== "GameWon") || e.type === "EmpireEliminated",
+        ),
+      });
+      sound.play("endTurn");
+      const cue = turnCue(result.events, PLAYER_ID);
+      if (cue) window.setTimeout(() => sound.play(cue), 650);
+    },
+    [game, config],
+  );
+
+  /**
+   * Resolve the turn as far as it goes: to the end, or to the next battle
+   * round that needs the player's orders. `current` is the battle on screen,
+   * which shows its end before anything else happens.
+   */
+  const advance = useCallback(
+    (ai: CommandBatch[], commands: Command[], plans: Record<string, BattlePlan>, current: LiveBattle | null) => {
+      const step = stepTurn(game, [{ empireId: PLAYER_ID, commands, battles: plans }, ...ai]);
+      const base = { ai, commands, plans, next: step };
+      if (current && (step.kind === "done" || step.battle.systemId !== current.systemId)) {
+        const final =
+          step.kind === "done"
+            ? step.result.events.flatMap((e) =>
+                e.type === "Battle" && e.empireId === PLAYER_ID && e.systemId === current.systemId ? [e.report] : [],
+              )[0]
+            : step.finished.find((r) => r.systemId === current.systemId);
+        setFight({ ...base, systemId: current.systemId, report: final ?? current.report, pending: null });
+        return;
+      }
+      if (step.kind === "battle") {
+        setFight({ ...base, systemId: step.battle.systemId, report: step.battle.report, pending: step.battle });
+        return;
+      }
+      setFight(null);
+      finishTurn(step.result);
+    },
+    [game, finishTurn],
+  );
+
   const endTurn = useCallback(() => {
-    if (game.victory) return;
+    if (game.victory || fight) return;
     // The AI empires plan from the same state the player saw, so nobody reacts to anyone else's orders this turn.
     const ai = game.empires
       .filter((e) => e.id !== PLAYER_ID && !e.eliminated)
       .map((e) => ({ empireId: e.id, commands: planTurn(game, e.id) }));
-    const result = resolveTurn(game, [{ empireId: PLAYER_ID, commands: pending }, ...ai]);
-    setGame(result.state);
-    try {
-      writeSave(result.state, config, "Autosave", AUTOSAVE);
-    } catch {
-      // A full storage only costs the autosave.
+    advance(ai, pending, {}, null);
+  }, [game, pending, fight, advance]);
+
+  /** The player's orders for the next round of the battle on screen. */
+  const battleOrders = useCallback(
+    (orders: RoundOrders | "auto") => {
+      if (!fight) return;
+      const key = String(fight.systemId);
+      const before = fight.plans[key];
+      const rounds = Array.isArray(before) ? before : [];
+      // Auto-resolve: empty orders leave every remaining round to the captains.
+      const added = orders === "auto" ? Array.from({ length: Math.max(0, CONTENT.combat.maxRounds - rounds.length) }, () => ({})) : [orders];
+      advance(fight.ai, fight.commands, { ...fight.plans, [key]: [...rounds, ...added] }, fight);
+    },
+    [fight, advance],
+  );
+
+  const afterBattle = useCallback(() => {
+    if (!fight) return;
+    const next = fight.next;
+    if (next.kind === "battle") {
+      setFight({ ...fight, systemId: next.battle.systemId, report: next.battle.report, pending: next.battle });
+      return;
     }
-    setPending([]);
-    setReport({
-      turn: game.turn,
-      events: result.events.filter(
-        (e) => (e.empireId === PLAYER_ID && e.type !== "GameWon") || e.type === "EmpireEliminated",
-      ),
-    });
-    sound.play("endTurn");
-    const cue = turnCue(result.events, PLAYER_ID);
-    if (cue) window.setTimeout(() => sound.play(cue), 650);
-  }, [game, pending, config]);
+    setFight(null);
+    finishTurn(next.result);
+  }, [fight, finishTurn]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.target instanceof HTMLTextAreaElement) return;
       if (setupOpen || savesOpen || settingsOpen || helpOpen) return;
+      // The battle screen has its own keys.
+      if (fight || battle) return;
       if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
         setHelpOpen(true);
         return;
       }
-      const overlay = techOpen || designerOpen || diplomacyOpen || battle !== null;
+      const overlay = techOpen || designerOpen || diplomacyOpen;
       if (e.key === "Escape") {
-        if (battle) setBattle(null);
-        else if (overlay) openOverlay(null);
+        if (overlay) openOverlay(null);
         else if (colonyPlanet !== null) setColonyPlanet(null);
         else if (mode.kind === "system") backToMap();
         else if (selectedFleet !== null) setSelectedFleet(null);
@@ -294,9 +365,9 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, enterSystem, backToMap, openOverlay, endTurn, setupOpen, savesOpen, settingsOpen, helpOpen]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, fight, enterSystem, backToMap, openOverlay, endTurn, setupOpen, savesOpen, settingsOpen, helpOpen]);
 
-  const overlayOpen = techOpen || designerOpen || diplomacyOpen || battle !== null;
+  const overlayOpen = techOpen || designerOpen || diplomacyOpen || battle !== null || fight !== null;
   const coach = useMemo<CoachContext>(
     () => ({
       game: view,
@@ -401,7 +472,18 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
       {techOpen && <TechScreen game={view} onCommand={issue} onClose={() => setTechOpen(false)} />}
       {designerOpen && <ShipDesigner game={view} onCommand={issue} onClose={() => setDesignerOpen(false)} />}
       {diplomacyOpen && <DiplomacyScreen game={view} onCommand={issue} onClose={() => setDiplomacyOpen(false)} />}
-      {battle && <BattleViewer game={view} report={battle} onClose={() => setBattle(null)} />}
+      {battle && !fight && <BattleScreen mode="replay" game={view} report={battle} onClose={() => setBattle(null)} />}
+      {fight && (
+        <BattleScreen
+          mode="live"
+          game={game}
+          report={fight.report}
+          pending={fight.pending}
+          onOrders={battleOrders}
+          onAutoResolve={() => battleOrders("auto")}
+          onContinue={afterBattle}
+        />
+      )}
 
       {colonyPlanet !== null && !overlayOpen && (
         <ColonyScreen game={view} planetId={colonyPlanet} onCommand={issue} onClose={() => setColonyPlanet(null)} />
@@ -471,4 +553,20 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
       />
     </div>
   );
+}
+
+/** A battle the player commands, partway through resolving a turn. */
+interface LiveBattle {
+  /** The AI's orders for the turn, planned once. */
+  ai: CommandBatch[];
+  /** The player's orders for the turn. */
+  commands: Command[];
+  /** The player's battle orders so far, by system. */
+  plans: Record<string, BattlePlan>;
+  systemId: SystemId;
+  report: BattleReport;
+  /** Waiting for orders; null once this battle is over. */
+  pending: PendingBattle | null;
+  /** How the turn stood at the last step: what comes after this battle. */
+  next: TurnStep;
 }

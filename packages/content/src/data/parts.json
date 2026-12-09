@@ -50,30 +50,36 @@
   "pulse_laser": {
     "name": "Pulse Laser",
     "category": "weapon",
-    "description": "A basic short-range energy weapon.",
+    "description": "Quick, accurate bolts. Light damage that a good shield shrugs off.",
     "cost": 15,
-    "attack": 3
+    "attack": 3,
+    "accuracy": 0.9
   },
   "ion_cannon": {
     "name": "Ion Cannon",
     "category": "weapon",
-    "description": "Charged ion bolts: harder hitting than a laser, cheaper than plasma.",
+    "description": "Charged particles that overload shields: each hit strips 2 points of the target's shield for the rest of the battle.",
     "cost": 24,
-    "attack": 4
+    "attack": 4,
+    "accuracy": 0.85,
+    "drain": 2
   },
   "plasma_lance": {
     "name": "Plasma Lance",
     "category": "weapon",
-    "description": "A magnetically confined plasma jet that burns through armor.",
+    "description": "A slow, heavy plasma bolt. Hits hard, but misses more often.",
     "cost": 35,
-    "attack": 6
+    "attack": 6,
+    "accuracy": 0.7
   },
   "particle_beam": {
     "name": "Particle Beam",
     "category": "weapon",
-    "description": "A long-range accelerator weapon.",
+    "description": "A focused beam that cuts through 4 points of shield.",
     "cost": 55,
-    "attack": 9
+    "attack": 9,
+    "accuracy": 0.85,
+    "pierce": 4
   },
   "deflector": {
     "name": "Deflector",

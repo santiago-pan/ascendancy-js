@@ -233,6 +233,6 @@ describe("an AI-only game", () => {
   });
 
   it("plays out the same every time (golden checksum)", () => {
-    expect(checksum(long.state)).toMatchInlineSnapshot(`"e935c45d"`);
+    expect(checksum(long.state)).toMatchInlineSnapshot(`"5d8f73ab"`);
   });
 });
