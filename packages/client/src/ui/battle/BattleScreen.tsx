@@ -116,6 +116,8 @@ export function BattleScreen(props: BattleScreenProps) {
       visualSeed(`${game.seed}:${report.systemId}`),
     );
     v.calm = reducedMotion();
+    // Development only: lets the browser console frame shots of the battle.
+    if (import.meta.env.DEV) (window as unknown as { __battle: unknown }).__battle = v;
     v.onSound = (s) => sound.play(s);
     const renderer = new GameRenderer(box.current!, {
       onHover: (r) => v.setHovered(r?.kind === "combatant" ? r.key : null),

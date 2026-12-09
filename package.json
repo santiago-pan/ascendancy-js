@@ -13,7 +13,8 @@
     "test": "npm run test --workspaces --if-present",
     "check": "npm run typecheck && npm run test",
     "dev": "npm run dev -w @game/client",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "trailer": "node tools/trailer/make.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

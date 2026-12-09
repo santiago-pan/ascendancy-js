@@ -56,6 +56,14 @@ Battles you're part of are fought round by round in a 3D battle scene, with thei
 
 A game is won by eliminating every rival, by completing a Keystone Gate (the last tech in the society branch unlocks it, and everyone is told when one is started), or, with a time limit, on score. Time is counted in cycles: one cycle is one turn, in which fleets fly, colonies build, labs research and battles are fought. Games autosave every cycle; the Save / load menu keeps named saves in the browser, each with a map of the cluster as you knew it and a few figures about your empire, and exports or imports them as files (drop one on the menu to add it).
 
+Make the trailer (needs Google Chrome and ffmpeg; takes about 10 minutes):
+
+```bash
+npm run trailer    # writes media/lanefall-trailer.mp4
+```
+
+It plays an AI-only game for 140 cycles, films scripted scenes of it in headless Chrome on a stepped clock, from its own dev server that ignores file edits, records the game's own music and sounds in time, and joins them with ffmpeg. The scenes and captions are in `tools/trailer/record.mjs`. `npm run trailer -- sound` starts again from a later stage (`game`, `film`, `sound` or `encode`). For a quick look at the picture alone, with `npm run dev` running: `STEP=6 TRAILER_URL=http://127.0.0.1:5173/ node tools/trailer/record.mjs`; its frames go to `tools/trailer/out/frames/`.
+
 In game: <kbd>Shift</kbd>+<kbd>Enter</kbd> ends the cycle (hover End cycle for reminders of anything left to do), <kbd>R</kbd> research, <kbd>D</kbd> ship designer, <kbd>E</kbd> diplomacy, <kbd>Esc</kbd> back, <kbd>?</kbd> all the controls.
 
 New players get a coach: tips that move on as you do what they suggest. Settings (top bar) cover volume, music and sound effects, reduced motion (it follows the system setting by default), a colour-blind-safe set of empire colours, and restarting the tips. They're kept in the browser.

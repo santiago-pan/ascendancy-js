@@ -85,6 +85,8 @@ export function Viewport(props: Props) {
   useEffect(() => {
     const view = new StarmapView(world.galaxy, visualSeed(world.seed));
     starmap.current = view;
+    // Development only: lets the browser console frame shots of the cluster.
+    if (import.meta.env.DEV) (window as unknown as { __starmap: unknown }).__starmap = view;
     return () => {
       if (renderer.current) renderer.current.setView(null);
       view.dispose();
