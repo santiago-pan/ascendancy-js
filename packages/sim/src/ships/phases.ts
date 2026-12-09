@@ -11,14 +11,16 @@ import { advance, laneLengths } from "./route";
 import type { Fleet } from "./types";
 
 /**
- * Colonization: fleets ordered to settle a planet do so. If several empires
- * claim the same planet on the same turn, the turn's RNG picks one; the rest
- * keep their ships.
+ * Colonization: fleets in orbit of the planet they were ordered to settle do
+ * so. Fleets still flying there keep the order for next turn. If several
+ * empires claim the same planet on the same turn, the turn's RNG picks one;
+ * the rest keep their ships.
  */
 export const colonizationPhase: Phase = (draft, ctx) => {
   const claims = new Map<PlanetId, Fleet[]>();
   for (const fleet of draft.fleets) {
     if (fleet.colonize === null) continue;
+    if (fleet.bound === fleet.colonize && fleet.orbit !== fleet.colonize) continue;
     const list = claims.get(fleet.colonize) ?? [];
     list.push(fleet);
     claims.set(fleet.colonize, list);
@@ -35,7 +37,9 @@ export const colonizationPhase: Phase = (draft, ctx) => {
     for (const fleet of claims.get(planetId)!) {
       const empire = findEmpire(draft, fleet.empireId);
       const colonizer = empire && !empire.eliminated ? fleetStats(empire, fleet).colonizers[0] : undefined;
-      if (!colonizer || !isStationary(fleet) || fleet.systemId !== planet.systemId) fail(fleet, "the fleet can't settle it");
+      if (!colonizer || !isStationary(fleet) || fleet.systemId !== planet.systemId || fleet.orbit !== planetId) {
+        fail(fleet, "the fleet can't settle it");
+      }
       else if (findColony(draft, planetId) || !canSettle(planet, empire)) fail(fleet, "the planet can't be settled");
       else if (byEmpire.has(fleet.empireId)) fail(fleet, "another of your fleets is settling it");
       else byEmpire.set(fleet.empireId, { fleet, ship: colonizer.id });
@@ -57,16 +61,24 @@ export const colonizationPhase: Phase = (draft, ctx) => {
 };
 
 /**
- * Movement: every fleet with a route travels its speed along it, exploring each
- * system it reaches. Entering a system held by armed enemies stops it there
- * for the turn, so it has to fight its way through.
+ * Movement: fleets flying to a planet in their system reach its orbit. Every
+ * fleet with a route travels its speed along it, exploring each system it
+ * reaches, and waits at the edge of the system where it stops. Entering a
+ * system held by armed enemies stops it there for the turn, so it has to fight
+ * its way through.
  */
 export const movementPhase: Phase = (draft, ctx) => {
   const lengths = laneLengths(draft.galaxy);
   for (const fleet of draft.fleets) {
+    if (fleet.bound !== null && isStationary(fleet)) {
+      fleet.orbit = fleet.bound;
+      fleet.bound = null;
+    }
     if (fleet.route.length === 0) continue;
     const empire = findEmpire(draft, fleet.empireId);
     if (!empire || empire.eliminated) continue;
+    fleet.orbit = null;
+    fleet.bound = null;
     const { speed, sensor } = fleetStats(empire, fleet);
     const phasing = hasAbility(empire, "phaseDrives");
     let blockaded = false;

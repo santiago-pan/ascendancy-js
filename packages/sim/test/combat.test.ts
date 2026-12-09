@@ -11,6 +11,7 @@ import { shortestPath } from "../src/ships/route";
 import type { Fleet } from "../src/ships/types";
 import { type Empire, type GameState, createGame, findColony } from "../src/state";
 import { type TurnEvent, applyOrders, resolveTurn } from "../src/turn";
+import { withLaneShips } from "./helpers";
 
 const rules = CONTENT.combat;
 
@@ -29,7 +30,7 @@ function game(seed = "combat-tests"): GameState {
     ],
   });
   s.relations.push({ a: "a", b: "b", met: 1, since: 1, stance: "war", trade: false, research: false, attitude: [0, 0] });
-  return s;
+  return withLaneShips(s);
 }
 
 const empire = (s: GameState, id: string): Empire => s.empires.find((e) => e.id === id)!;
@@ -46,7 +47,7 @@ function arm(s: GameState, id: string, name: string, hull: string, parts: string
 }
 
 const picket = (s: GameState, id: string, count: number, at: number) =>
-  arm(s, id, "Picket", "hull_small", ["ion_drive", "pulse_laser", "pulse_laser"], count, at);
+  arm(s, id, "Gunship", "hull_small", ["ion_drive", "pulse_laser", "pulse_laser"], count, at);
 const troopers = (s: GameState, id: string, count: number, at: number) =>
   arm(s, id, "Lander", "hull_small", ["ion_drive", "troop_bay", "troop_bay"], count, at);
 
@@ -109,13 +110,13 @@ describe("the combat phase", () => {
   it("fights where hostile fleets meet, removing destroyed ships and reporting to both sides", () => {
     const s = game();
     const home = empire(s, "b").homeSystemId;
-    const attackers = picket(s, "a", 2, home);
+    const attackers = picket(s, "a", 8, home);
     const r = resolveTurn(s, []);
     const b = battles(r.events);
     expect(b.map((e) => e.empireId)).toEqual(["a", "b"]);
     // B's unarmed starting ships are destroyed; its colony core soaks some fire but has no guns.
     expect(r.state.fleets.filter((f) => f.empireId === "b")).toHaveLength(0);
-    expect(findFleet(r.state, attackers.id)!.ships).toHaveLength(2);
+    expect(findFleet(r.state, attackers.id)!.ships).toHaveLength(8);
   });
 
   it("leaves unarmed strangers alone", () => {
@@ -136,6 +137,8 @@ describe("the combat phase", () => {
     const ship = findFleet(r.state, strong.id)!.ships[0]!;
     expect(ship.damage).toBeGreaterThan(0);
     const before = ship.damage;
+    // Ships are tough now, so the picket may still be there: take it away before the next turn.
+    r.state.fleets = r.state.fleets.filter((f) => f.empireId !== "b" || f.systemId !== away);
     r = resolveTurn(r.state, []);
     expect(findFleet(r.state, strong.id)!.ships[0]!.damage).toBe(Math.max(0, before - rules.fieldRepair));
 
@@ -241,17 +244,17 @@ describe("invasion", () => {
 });
 
 describe("a scripted war", () => {
-  /** A attacks B's home with warships and landers; B defends with warships and a battery. */
+  /** A attacks B's home with a big fleet and landers; B defends with warships and a battery, which take some silencing now. */
   function play(turns: number): { state: GameState; events: TurnEvent[] } {
     let s = game("war-golden");
     const target = empire(s, "b");
     const home = findColony(s, target.homePlanetId)!;
     home.tiles[home.tiles.findIndex((t) => t.building === null && t.terrain !== "rough")]!.building = "battery";
-    picket(s, "a", 5, empire(s, "a").homeSystemId);
-    troopers(s, "a", 2, empire(s, "a").homeSystemId);
+    picket(s, "a", 12, empire(s, "a").homeSystemId);
+    troopers(s, "a", 3, empire(s, "a").homeSystemId);
     picket(s, "b", 2, target.homeSystemId);
     const events: TurnEvent[] = [];
-    for (let i = 0; i < turns; i++) {
+    for (let i = 0; i < turns && !s.victory; i++) {
       const commands: Command[] = [];
       for (const f of s.fleets.filter((x) => x.empireId === "a" && x.route.length === 0)) {
         if (f.systemId !== target.homeSystemId) commands.push({ type: "MoveFleet", fleetId: f.id, to: target.homeSystemId });
@@ -270,13 +273,13 @@ describe("a scripted war", () => {
     const { state, events } = play(30);
     expect(battles(events).length).toBeGreaterThan(0);
     expect(events.some((e) => e.type === "Invasion")).toBe(true);
-    // A's 5 pickets against 2 pickets and a battery: B's warships shouldn't survive.
+    // A's 12 pickets against 2 pickets and a battery: B's warships shouldn't survive.
     const b = empire(state, "b");
     expect(state.fleets.some((f) => f.empireId === "b" && f.systemId === b.homeSystemId)).toBe(false);
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"701d7eab"`);
+    expect(checksum(play(30).state)).toMatchInlineSnapshot(`"fe2435dc"`);
   });
 });
 

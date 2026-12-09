@@ -38,8 +38,16 @@ function play(state: GameState, turns: number, idle: string[] = []) {
   return { state, events };
 }
 
-// One long AI-only game, shared by the tests that only look at how it went.
-const long = play(newGame("ai-tests"), 150);
+// One long AI-only game, shared by the tests that only look at how it went. Games are slow to start now: no ships, then yards, then lane drives.
+const long = play(newGame("ai-tests"), 250);
+
+/** A lane-capable warship design for e1, which the starting designs aren't. */
+function gunship(s: GameState) {
+  const e1 = s.empires.find((e) => e.id === "e1")!;
+  const design = { id: s.nextId++, name: "Gunship", hull: "hull_small", parts: ["ion_drive", "pulse_laser", "pulse_laser"] };
+  e1.designs.push(design);
+  return design;
+}
 const count = (type: TurnEvent["type"], empireId?: string) =>
   long.events.filter((e) => e.type === type && (empireId === undefined || e.empireId === empireId)).length;
 
@@ -149,7 +157,7 @@ describe("diplomacy", () => {
     expect(hopDistances(adj, e1.homeSystemId)[e2.homeSystemId]).toBeLessThanOrEqual(CONTENT.ai.diplomacy.warReach);
     s.fleets = s.fleets.filter((f) => f.empireId !== "e1");
     expect(types(planTurn(s, "e1", "warlord"))).not.toContain("DeclareWar"); // no warships
-    const picket = e1.designs.find((d) => d.name === "Picket")!;
+    const picket = gunship(s);
     spawnFleet(s, e1, e1.homeSystemId, Array.from({ length: 8 }, () => picket.id));
     expect(planTurn(s, "e1", "warlord")).toContainEqual({ type: "DeclareWar", on: "e2" });
     // A trusting scholar feels better about the same neighbour and stays at peace.
@@ -159,7 +167,7 @@ describe("diplomacy", () => {
   it("keeps a fresh peace, and doesn't send its army against empires it isn't at war with", () => {
     const { s, e1 } = pair("peace", [-80, 0]);
     findRelationOf(s).since = s.turn;
-    const picket = e1.designs.find((d) => d.name === "Picket")!;
+    const picket = gunship(s);
     spawnFleet(s, e1, e1.homeSystemId, Array.from({ length: 8 }, () => picket.id));
     const commands = planTurn(s, "e1", "warlord");
     expect(types(commands)).not.toContain("DeclareWar");
@@ -220,11 +228,11 @@ describe("an AI-only game", () => {
   });
 
   it("finishes off an opponent that does nothing", () => {
-    const { state } = play(newGame("idle-1", 2, "small"), 120, ["e2"]);
+    const { state } = play(newGame("idle-1", 2, "small"), 250, ["e2"]);
     expect(state.empires.find((e) => e.id === "e2")!.eliminated).toBe(true);
   });
 
   it("plays out the same every time (golden checksum)", () => {
-    expect(checksum(long.state)).toMatchInlineSnapshot(`"ea89e844"`);
+    expect(checksum(long.state)).toMatchInlineSnapshot(`"e935c45d"`);
   });
 });

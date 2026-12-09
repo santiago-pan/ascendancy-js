@@ -1,6 +1,7 @@
 import { CONTENT } from "@game/content";
 import { designStats } from "../ships/design";
 import { findDesign, spawnFleet } from "../ships/fleet";
+import { commandLimit, shipsInService } from "../ships/command";
 import { tradeBonus } from "../diplomacy/relations";
 import { difficultyBonus } from "../difficulty";
 import { empireModifiers, findEmpire } from "../state";
@@ -38,10 +39,15 @@ export const productionPhase: Phase = (draft, ctx) => {
           continue;
         }
         const cost = designStats(design).cost;
+        // A navy at its limit (a shipyard lost, say) waits for room; the work done is kept, but no more.
+        if (shipsInService(draft, empire.id) >= commandLimit(draft, empire.id)) {
+          colony.progress = Math.min(colony.progress, cost);
+          break;
+        }
         if (colony.progress < cost) break;
         colony.progress -= cost;
         colony.queue.shift();
-        const fleet = spawnFleet(draft, empire, systemId, [design.id]);
+        const fleet = spawnFleet(draft, empire, systemId, [design.id], colony.planetId);
         ctx.events.push({
           type: "ShipBuilt",
           empireId: colony.empireId,
@@ -49,7 +55,8 @@ export const productionPhase: Phase = (draft, ctx) => {
           design: design.id,
           fleetId: fleet.id,
         });
-        continue;
+        // A shipyard launches one ship a cycle.
+        break;
       }
       const tile = colony.tiles[head.tile];
       if (!tile || tile.building !== null || !isTerrainBuildable(tile.terrain, mods)) {

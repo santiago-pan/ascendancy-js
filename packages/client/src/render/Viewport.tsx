@@ -165,5 +165,21 @@ export function Viewport(props: Props) {
     systemView.current?.setSelected(selectedPlanet);
   }, [world, systemKey, selectedPlanet]);
 
+  useEffect(() => {
+    if (systemId === null) return;
+    systemView.current?.setFleets(
+      knownFleets(game)
+        .filter((f) => f.systemId === systemId && f.progress === 0)
+        .map((f) => ({
+          id: f.id,
+          name: f.name,
+          color: colorOf(game, f.empireId),
+          orbit: f.orbit,
+          bound: f.bound,
+          selected: f.id === selectedFleet,
+        })),
+    );
+  }, [world, systemKey, systemId, game, selectedFleet]);
+
   return <div className="viewport" ref={container} />;
 }

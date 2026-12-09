@@ -1,4 +1,4 @@
-import { type GameState, createGame, fleetStats } from "@game/sim";
+import { type GameState, createGame, fleetStats, spawnFleet } from "@game/sim";
 import { describe, expect, it } from "vitest";
 import { attention } from "../src/game/attention";
 import { PLAYER_ID } from "../src/game/player";
@@ -37,6 +37,9 @@ describe("end-of-cycle hints", () => {
 
   it("point out a colony ship waiting for orders, and stop once it has some", () => {
     const g = fresh();
+    // Empires start without ships: give the player a settler.
+    const design = me(g).designs.find((d) => d.parts.includes("colony_pod"))!;
+    spawnFleet(g, me(g), me(g).homeSystemId, [design.id]);
     const settler = g.fleets.find((f) => f.empireId === PLAYER_ID && fleetStats(me(g), f).colonizers.length > 0);
     expect(settler).toBeDefined();
     settler!.route = [];

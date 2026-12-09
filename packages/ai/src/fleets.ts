@@ -13,7 +13,7 @@ import {
 } from "@game/sim";
 import { CONTENT } from "@game/content";
 import { type Ai, destination, issue, knownEnemyColonies, knownForeignColonies, myColonies, myFleets, systemOf, visibleEnemyFleets } from "./context";
-import { type Role, roleOf } from "./designs";
+import { type Role, bestDesign, roleOf } from "./designs";
 import { pathAvoiding, planetValue } from "./map";
 
 /** A fleet's job: by what its ships are for. Anything armed or carrying troops is part of the army. */
@@ -101,6 +101,9 @@ interface Candidate {
 export function planSettlers(ai: Ai): { ships: number; unclaimed: number } {
   const range = CONTENT.ai.planning.settleRange;
   const colonySystems = [...new Set(myColonies(ai).map((c) => systemOf(ai, c)))];
+  // Without a colony ship that can cross the lanes, only planets in systems it already holds are in reach.
+  const design = bestDesign(ai, "settler", true);
+  const crossLanes = !!design && designStats(design).speed > 0;
   const reach = (s: SystemId) => Math.min(...colonySystems.map((c) => ai.hops(c)[s]!).filter((h) => h >= 0));
   const danger = dangerousSystems(ai);
   // Settling beside another empire means its guns and ours trading fire every turn.
@@ -109,6 +112,7 @@ export function planSettlers(ai: Ai): { ships: number; unclaimed: number } {
   const candidates: Candidate[] = [];
   for (const systemId of ai.explored) {
     if (danger.has(systemId) || contested.has(systemId) || !(reach(systemId) <= range)) continue;
+    if (!crossLanes && !colonySystems.includes(systemId)) continue;
     for (const planetId of ai.state.galaxy.systems[systemId]!.planetIds) {
       const planet = ai.state.galaxy.planets[planetId]!;
       if (!canSettle(planet, ai.empire) || findColony(ai.state, planetId)) continue;
@@ -129,11 +133,11 @@ export function planSettlers(ai: Ai): { ships: number; unclaimed: number } {
 
   for (const f of idle) {
     const speed = fleetStats(ai.empire, f).speed;
-    if (speed <= 0) continue;
     const dist = ai.distances(f.systemId);
+    // A colony ship without a lane drive settles in its own system or nowhere.
     const ranked = candidates
-      .filter((c) => !claimed.has(c.planetId))
-      .map((c) => ({ c, score: c.value / (3 + Math.ceil(dist[c.systemId]! / speed)) }))
+      .filter((c) => !claimed.has(c.planetId) && (speed > 0 || c.systemId === f.systemId))
+      .map((c) => ({ c, score: c.value / (3 + (speed > 0 ? Math.ceil(dist[c.systemId]! / speed) : 0)) }))
       .sort((a, b) => b.score - a.score || a.c.planetId - b.c.planetId);
     // The best few that can be reached without passing enemy guns.
     for (const { c } of ranked.slice(0, 5)) {

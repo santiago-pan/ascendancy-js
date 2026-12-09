@@ -6,8 +6,9 @@ import { type Ai, issue } from "./context";
 export type Role = "scout" | "settler" | "warship" | "lander";
 
 export function roleOf(s: DesignStats): Role | null {
-  if (s.speed <= 0) return null;
+  // A colony ship without a lane drive still settles the planets of its own system.
   if (s.colonize > 0) return "settler";
+  if (s.speed <= 0) return null;
   if (s.troops > 0) return "lander";
   if (s.attack > 0) return "warship";
   return "scout";
@@ -23,7 +24,8 @@ export function designScore(role: Role, s: DesignStats): number {
       // Bigger landers mean fewer trips to the front, so troops count a little more than linearly.
       return Math.pow(s.troops, 1.25) / s.cost + s.speed / 10_000;
     case "settler":
-      return s.speed / s.cost;
+      // One that can cross the lanes is worth more than one stuck in its system.
+      return (s.speed > 0 ? 2 + s.speed / 1000 : 1) / s.cost;
     case "scout":
       return (s.speed + 100 * s.sensor) / s.cost;
   }
@@ -111,6 +113,41 @@ function idealLander(ai: Ai): { hull: PartId; parts: PartId[] } | null {
   return best;
 }
 
+/** The best-scoring hull that takes a drive and one special part. */
+function carrier(ai: Ai, special: PartId, role: Role): { hull: PartId; parts: PartId[] } | null {
+  let best: { hull: PartId; parts: PartId[]; score: number } | null = null;
+  for (const hull of available(ai, "hull")) {
+    const f = frame(ai, hull);
+    if (!f) continue;
+    const parts = [...f.parts, special];
+    const score = designScore(role, designStats({ hull, parts }));
+    if (!best || score > best.score) best = { hull, parts, score };
+  }
+  return best;
+}
+
+function idealSettler(ai: Ai): { hull: PartId; parts: PartId[] } | null {
+  const pod = Object.entries(CONTENT.parts).find(
+    ([id, p]) => p.category === "special" && p.ability === "colonize" && partAvailable(id, ai.empire.research.known),
+  )?.[0];
+  return pod ? carrier(ai, pod, "settler") : null;
+}
+
+function idealScout(ai: Ai): { hull: PartId; parts: PartId[] } | null {
+  const scanner = Object.entries(CONTENT.parts).find(
+    ([id, p]) => p.category === "special" && p.ability === "sensor" && partAvailable(id, ai.empire.research.known),
+  )?.[0];
+  let best: { hull: PartId; parts: PartId[]; score: number } | null = null;
+  for (const hull of available(ai, "hull")) {
+    const f = frame(ai, hull);
+    if (!f) continue;
+    const parts = scanner ? [...f.parts, scanner] : f.parts;
+    const score = designScore("scout", designStats({ hull, parts }));
+    if (!best || score > best.score) best = { hull, parts, score };
+  }
+  return best;
+}
+
 const HULL_CLASS: Record<string, string> = { hull_small: "Corvette", hull_medium: "Frigate", hull_large: "Cruiser" };
 
 function uniqueName(ai: Ai, base: string): string {
@@ -132,6 +169,8 @@ function refresh(ai: Ai, role: Role, ideal: { hull: PartId; parts: PartId[] } | 
 }
 
 export function planDesigns(ai: Ai): void {
+  refresh(ai, "settler", idealSettler(ai), "Colony Ship");
+  refresh(ai, "scout", idealScout(ai), "Scout");
   const warship = idealWarship(ai);
   refresh(ai, "warship", warship, warship ? (HULL_CLASS[warship.hull] ?? "Warship") : "Warship");
   refresh(ai, "lander", idealLander(ai), "Lander");

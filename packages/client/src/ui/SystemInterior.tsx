@@ -10,7 +10,7 @@ import {
   fleetStats,
   isStationary,
 } from "@game/sim";
-import { isExplored, myFleets, player } from "../game/knowledge";
+import { colorOf, isExplored, knownFleets, myFleets, player } from "../game/knowledge";
 import { PLAYER_ID } from "../game/player";
 import { PLANET_COLORS, ZONE_LABEL, capitalize, hex } from "../render/palette";
 import { PlanetRow, StarBadge, planetOwner } from "./common";
@@ -46,6 +46,9 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
   const settlers = myFleets(game).filter(
     (f) => f.systemId === systemId && isStationary(f) && fleetStats(me, f).colonizers.length > 0,
   );
+  const mine = myFleets(game).filter((f) => f.systemId === systemId && isStationary(f));
+  const orbiting = planet ? knownFleets(game).filter((f) => f.systemId === systemId && isStationary(f) && f.orbit === planet.id) : [];
+  const couldFly = planet ? mine.filter((f) => f.orbit !== planet.id && f.colonize === null && f.invade === null) : [];
 
   if (!isExplored(game, systemId)) {
     return (
@@ -105,6 +108,33 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
               </>
             )}
           </dl>
+          {orbiting.length > 0 && (
+            <p className="small orbiting">
+              In orbit:{" "}
+              {orbiting.map((f, i) => (
+                <span key={f.id} style={{ color: hex(colorOf(game, f.empireId)) }}>
+                  {i > 0 ? ", " : ""}
+                  {f.name}
+                </span>
+              ))}
+            </p>
+          )}
+          {couldFly.length > 0 && (
+            <div className="orbit-options">
+              <span className="muted tiny">Fly here this cycle</span>
+              {couldFly.map((f) => (
+                <button
+                  key={f.id}
+                  className={`chip${f.bound === planet.id ? " active" : ""}`}
+                  onClick={() =>
+                    onCommand({ type: "MoveInSystem", fleetId: f.id, planetId: f.bound === planet.id ? (f.orbit ?? planet.id) : planet.id })
+                  }
+                >
+                  {f.name}
+                </button>
+              ))}
+            </div>
+          )}
           {(() => {
             const colony = findColony(game, planet.id);
             if (colony?.empireId === PLAYER_ID) {
@@ -121,7 +151,9 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
                   {!colony &&
                     (settling ? (
                       <p className="small">
-                        {settling.name} settles here at the end of the cycle.{" "}
+                        {settling.orbit === planet.id
+                          ? `${settling.name} settles here at the end of the cycle.`
+                          : `${settling.name} flies here this cycle and settles it the cycle after.`}{" "}
                         <button
                           className="link"
                           onClick={() => onCommand({ type: "MoveFleet", fleetId: settling.id, to: settling.systemId })}
@@ -137,6 +169,7 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
                           onClick={() => onCommand({ type: "Colonize", fleetId: f.id, planetId: planet.id })}
                         >
                           Settle with {f.name}
+                          {f.orbit === planet.id ? "" : " · 2 cycles"}
                         </button>
                       ))
                     ))}

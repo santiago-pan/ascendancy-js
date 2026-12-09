@@ -26,7 +26,7 @@ export { RESOURCE_KEYS, type Resources, zeroResources } from "./resources";
  * history.
  */
 
-export const STATE_VERSION = 8;
+export const STATE_VERSION = 9;
 
 export type EmpireId = string;
 

@@ -2,6 +2,7 @@ import {
   type Command,
   type FleetId,
   type GameState,
+  type PlanetId,
   type SystemId,
   canSettle,
   designStats,
@@ -46,6 +47,7 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
   }
 
   const system = (id: SystemId) => game.galaxy.systems[id]!.name;
+  const planetName = (id: PlanetId) => game.galaxy.planets[id]!.name;
   const stats = fleetStats(me, fleet);
   const destination = fleet.route.at(-1) ?? fleet.systemId;
   const eta = fleetEta(game, fleet);
@@ -68,7 +70,14 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
           (c) => c.empireId !== PLAYER_ID && game.galaxy.planets[c.planetId]!.systemId === fleet.systemId,
         )
       : [];
-  const mergeable = myFleets(game).filter((f) => f.id !== fleet.id && f.systemId === fleet.systemId && isStationary(f));
+  // Only fleets at the same place in the system can join up.
+  const mergeable = myFleets(game).filter(
+    (f) =>
+      f.id !== fleet.id && f.systemId === fleet.systemId && isStationary(f) && f.orbit === fleet.orbit && f.bound === fleet.bound,
+  );
+  // Planets in this system it could fly to.
+  const nearby = stationary ? game.galaxy.systems[fleet.systemId]!.planetIds.filter((pid) => pid !== fleet.orbit) : [];
+  const laneDrive = stats.speed > 0;
 
   const rename = () => {
     const n = name.trim();
@@ -92,12 +101,25 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
       />
       <p className="fleet-status">
         {fleet.colonize !== null ? (
-          <>Settling {game.galaxy.planets[fleet.colonize]!.name} at the end of the cycle</>
+          fleet.bound === fleet.colonize ? (
+            <>Flying to {planetName(fleet.colonize)} this cycle, to settle it the cycle after</>
+          ) : (
+            <>Settling {planetName(fleet.colonize)} at the end of the cycle</>
+          )
         ) : fleet.invade !== null ? (
-          <>Landing troops on {game.galaxy.planets[fleet.invade]!.name} at the end of the cycle</>
+          <>
+            {fleet.bound === fleet.invade ? "Flying to" : "Over"} {planetName(fleet.invade)}: landing troops at the end of the cycle
+          </>
         ) : fleet.route.length === 0 ? (
           <>
-            Holding at{" "}
+            {fleet.bound !== null ? (
+              <>Flying to {planetName(fleet.bound)}, in orbit by the end of the cycle</>
+            ) : fleet.orbit !== null ? (
+              <>In orbit of {planetName(fleet.orbit)}</>
+            ) : (
+              <>At the edge of the system</>
+            )}{" "}
+            in{" "}
             <button className="link" onClick={() => onSelectSystem(fleet.systemId)}>
               {system(fleet.systemId)}
             </button>
@@ -115,7 +137,8 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
         )}
       </p>
       <p className="muted small">
-        Speed {stats.speed} ly/cycle{stats.attack > 0 ? ` · attack ${stats.attack}` : ""}
+        {laneDrive ? `Speed ${stats.speed} ly/cycle` : "No lane drive: stays in this system"}
+        {stats.attack > 0 ? ` · attack ${stats.attack}` : ""}
         {stats.sensor > 0 ? ` · sensors ${stats.sensor} jump${stats.sensor > 1 ? "s" : ""}` : ""}
         {stats.troops > 0 ? ` · ${stats.troops} troops` : ""}
       </p>
@@ -135,7 +158,8 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
               </span>
               <span className="muted small">
                 {damage > 0 ? <span className="warn">hp {maxHp - damage}/{maxHp} · </span> : `hp ${maxHp} · `}
-                {s.speed} ly/cycle{s.attack ? ` · atk ${s.attack}` : ""}
+                {s.speed > 0 ? `${s.speed} ly/cycle` : "no lane drive"}
+                {s.attack ? ` · atk ${s.attack}` : ""}
                 {s.colonize ? " · colony pod" : ""}
                 {s.sensor ? " · scanner" : ""}
                 {s.troops ? ` · ${s.troops} troops` : ""}
@@ -155,7 +179,12 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
       </ul>
 
       <h3>Orders</h3>
-      {plan ? (
+      {!laneDrive ? (
+        <p className="muted small">
+          It can fly between this system's planets, but needs a lane drive to reach another star. Research Lane Drives and
+          design a ship with one.
+        </p>
+      ) : plan ? (
         <button className="primary" onClick={() => onCommand({ type: "MoveFleet", fleetId: fleet.id, to: target! })}>
           Send to {system(target!)} · {travelText(plan.turns)}
           <span className="muted"> · {plan.route.length} jump{plan.route.length === 1 ? "" : "s"}</span>
@@ -173,6 +202,26 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
         </button>
       )}
 
+      {nearby.length > 0 && fleet.colonize === null && fleet.invade === null && (
+        <div className="orbit-options">
+          <span className="muted tiny">Fly to</span>
+          {nearby.map((pid) => {
+            const p = game.galaxy.planets[pid]!;
+            const going = fleet.bound === pid;
+            return (
+              <button
+                key={pid}
+                className={`chip${going ? " active" : ""}`}
+                title={going ? "Flying there this cycle" : `Fly to ${p.name} this cycle`}
+                onClick={() => onCommand({ type: "MoveInSystem", fleetId: fleet.id, planetId: going ? (fleet.orbit ?? pid) : pid })}
+              >
+                <span className="planet-dot" style={{ background: hex(PLANET_COLORS[p.kind]) }} />
+                {p.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {fleet.colonize !== null && (
         <button onClick={() => onCommand({ type: "MoveFleet", fleetId: fleet.id, to: fleet.systemId })}>Cancel settling</button>
       )}
@@ -183,7 +232,11 @@ export function FleetPanel({ game, fleetId, target, onCommand, onSelectFleet, on
             return (
               <button key={pid} className="row" onClick={() => onCommand({ type: "Colonize", fleetId: fleet.id, planetId: pid })}>
                 <span className="planet-dot" style={{ background: hex(PLANET_COLORS[p.kind]) }} />
-                Settle {p.name} <span className="muted small">· {p.size} {p.kind}</span>
+                Settle {p.name}{" "}
+                <span className="muted small">
+                  · {p.size} {p.kind}
+                  {fleet.orbit === pid ? "" : " · 2 cycles"}
+                </span>
               </button>
             );
           })}

@@ -1,4 +1,4 @@
-import type { SystemId } from "../galaxy/types";
+import type { PlanetId, SystemId } from "../galaxy/types";
 import type { Empire, GameState } from "../state";
 import { type DesignStats, designStats } from "./design";
 import { type Position, shortestPath } from "./route";
@@ -68,7 +68,13 @@ export function nextId(state: GameState): number {
 }
 
 /** Make a new fleet of new ships, named after the first ship's design. Appended, so fleets stay sorted by id. */
-export function spawnFleet(state: GameState, empire: Empire, systemId: SystemId, designs: readonly DesignId[]): Fleet {
+export function spawnFleet(
+  state: GameState,
+  empire: Empire,
+  systemId: SystemId,
+  designs: readonly DesignId[],
+  orbit: PlanetId | null = null,
+): Fleet {
   const fleet: Fleet = {
     id: nextId(state),
     empireId: empire.id,
@@ -76,6 +82,8 @@ export function spawnFleet(state: GameState, empire: Empire, systemId: SystemId,
     systemId,
     route: [],
     progress: 0,
+    orbit,
+    bound: null,
     colonize: null,
     invade: null,
     ships: designs.map((design) => ({ id: nextId(state), design, damage: 0 })),

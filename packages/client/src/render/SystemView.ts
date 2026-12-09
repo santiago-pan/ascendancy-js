@@ -1,4 +1,4 @@
-import type { Galaxy, PlanetId, SystemId } from "@game/sim";
+import type { FleetId, Galaxy, PlanetId, SystemId } from "@game/sim";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
@@ -15,6 +15,17 @@ interface PlanetObjects {
   radius: number;
   phase: number;
   speed: number;
+}
+
+/** A fleet in the system: in orbit of a planet, or waiting at the edge where the lanes arrive. */
+export interface OrbitFleet {
+  id: FleetId;
+  name: string;
+  color: number;
+  orbit: PlanetId | null;
+  /** The planet it is flying to, if any. */
+  bound: PlanetId | null;
+  selected: boolean;
 }
 
 /** Orbit radius in scene units for an orbit number. */
@@ -38,6 +49,11 @@ export class SystemView implements View {
   private readonly animated: THREE.ShaderMaterial[] = [];
   private hovered: PlanetId | null = null;
   private selected: PlanetId | null = null;
+  /** Fleet markers, rebuilt whenever the fleets change. */
+  private readonly fleetGroup = new THREE.Group();
+  private fleetLabels: HTMLDivElement[] = [];
+  private readonly edgeRadius: number;
+  private readonly shipGeometry = new THREE.ConeGeometry(0.09, 0.3, 5);
 
   /**
    * `owners` colours each settled planet by its empire. An unexplored system
@@ -78,6 +94,8 @@ export class SystemView implements View {
 
     const outer = Math.max(4, ...planetIds.map((pid) => galaxy.planets[pid]!.orbit));
     this.camera.position.set(0, orbitRadius(outer) * 0.95, orbitRadius(outer) * 1.55);
+    this.edgeRadius = orbitRadius(outer) + 2.2;
+    this.scene.add(this.fleetGroup);
 
     for (const pid of planetIds) {
       const p = galaxy.planets[pid]!;
@@ -164,6 +182,81 @@ export class SystemView implements View {
     this.scene.add(this.selectionRing);
   }
 
+  /**
+   * Show these fleets: small ships circling the planet they orbit, or waiting
+   * together at the edge of the system, with their names beside them.
+   */
+  setFleets(fleets: readonly OrbitFleet[]): void {
+    for (const child of [...this.fleetGroup.children]) this.removeMarker(child);
+    for (const p of this.planets) for (const child of [...p.body.children]) if (child.userData.fleet) this.removeMarker(child);
+    this.fleetLabels = [];
+
+    const atPlanet = new Map<PlanetId, OrbitFleet[]>();
+    const atEdge: OrbitFleet[] = [];
+    for (const f of fleets) {
+      if (f.orbit !== null && this.find(f.orbit)) atPlanet.set(f.orbit, [...(atPlanet.get(f.orbit) ?? []), f]);
+      else atEdge.push(f);
+    }
+    for (const [pid, list] of atPlanet) {
+      const planet = this.find(pid)!;
+      list.forEach((f, i) => {
+        const marker = this.marker(f);
+        // Spread round the planet; the planet's spin carries them round it.
+        const a = (i / list.length) * Math.PI * 2;
+        const r = planet.radius + 0.42;
+        marker.position.set(Math.cos(a) * r, 0.18, Math.sin(a) * r);
+        planet.body.add(marker);
+      });
+    }
+    atEdge.forEach((f, i) => {
+      const marker = this.marker(f);
+      const a = -Math.PI / 2 + (i - (atEdge.length - 1) / 2) * 0.16;
+      marker.position.set(Math.cos(a) * this.edgeRadius, 0, Math.sin(a) * this.edgeRadius);
+      this.fleetGroup.add(marker);
+    });
+  }
+
+  private marker(f: OrbitFleet): THREE.Object3D {
+    const group = new THREE.Group();
+    group.userData.fleet = f.id;
+    const ship = new THREE.Mesh(
+      this.shipGeometry,
+      new THREE.MeshBasicMaterial({ color: f.color }),
+    );
+    ship.rotation.z = -Math.PI / 2;
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTexture(),
+        color: f.color,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+        opacity: f.selected ? 0.9 : 0.55,
+      }),
+    );
+    glow.scale.setScalar(f.selected ? 0.9 : 0.6);
+    group.add(ship, glow);
+
+    const label = document.createElement("div");
+    label.className = `fleet-label${f.selected ? " selected" : ""}`;
+    label.textContent = f.bound !== null ? `${f.name} →` : f.name;
+    label.style.color = hex(f.color);
+    const labelObj = new CSS2DObject(label);
+    labelObj.position.set(0, 0.2, 0);
+    labelObj.center.set(0.5, 1);
+    group.add(labelObj);
+    this.fleetLabels.push(label);
+    return group;
+  }
+
+  private removeMarker(obj: THREE.Object3D): void {
+    obj.removeFromParent();
+    obj.traverse((o) => {
+      if (o instanceof CSS2DObject) o.element.remove();
+      if ((o instanceof THREE.Mesh || o instanceof THREE.Sprite) && o.material instanceof THREE.Material) o.material.dispose();
+    });
+  }
+
   activate(dom: HTMLElement): void {
     this.controls = new OrbitControls(this.camera, dom);
     this.controls.enableDamping = true;
@@ -176,6 +269,7 @@ export class SystemView implements View {
     this.controls?.dispose();
     this.controls = undefined;
     for (const p of this.planets) p.label.style.display = "none";
+    for (const l of this.fleetLabels) l.style.display = "none";
   }
 
   setHovered(id: PlanetId | null): void {
@@ -194,6 +288,8 @@ export class SystemView implements View {
 
   update(dt: number, time: number): void {
     this.controls?.update(dt);
+    // Ships waiting at the edge bob gently, so they read as ships rather than stars.
+    for (const m of this.fleetGroup.children) m.position.y = Math.sin(time * 1.5 + m.userData.fleet) * 0.06;
     for (const m of this.animated) m.uniforms.uTime!.value = time;
     for (const p of this.planets) {
       p.pivot.rotation.y = p.phase + time * p.speed;

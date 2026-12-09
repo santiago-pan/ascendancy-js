@@ -53,7 +53,7 @@ describe("save menu pictures", () => {
     expect(stats.colonies).toBe(1);
     expect(stats.rivals).toBe(1);
     expect(stats.systems).toBe(g.galaxy.systems.length);
-    expect(stats.ships).toBeGreaterThan(0);
+    expect(stats.ships).toBe(0); // empires start without ships
     expect(stats.over).toBe(false);
   });
 });

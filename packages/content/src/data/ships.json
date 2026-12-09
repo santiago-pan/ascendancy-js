@@ -3,18 +3,9 @@
   "maxDesigns": 24,
   "startingDesigns": [
     {
-      "name": "Pathfinder",
-      "hull": "hull_small",
-      "parts": [
-        "ion_drive",
-        "ion_drive"
-      ]
-    },
-    {
       "name": "Settler",
       "hull": "hull_small",
       "parts": [
-        "ion_drive",
         "colony_pod"
       ]
     },
@@ -22,14 +13,11 @@
       "name": "Picket",
       "hull": "hull_small",
       "parts": [
-        "ion_drive",
         "pulse_laser",
         "pulse_laser"
       ]
     }
   ],
-  "startingShips": [
-    0,
-    1
-  ]
+  "startingShips": [],
+  "baseCommand": 2
 }

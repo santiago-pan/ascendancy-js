@@ -121,7 +121,7 @@ export function ShipDesigner({ game, onCommand, onClose }: Props) {
                   <button className={`row ${viewing === d.id ? "active" : ""}`} onClick={() => load(d)}>
                     <span>{d.name}</span>
                     <span className="muted small">
-                      {CONTENT.parts[d.hull]!.name} · {s.cost} ind · {s.speed} ly/cycle
+                      {CONTENT.parts[d.hull]!.name} · {s.cost} ind · {s.speed > 0 ? `${s.speed} ly/cycle` : "stays in system"}
                     </span>
                   </button>
                 </li>
@@ -203,7 +203,7 @@ export function ShipDesigner({ game, onCommand, onClose }: Props) {
               </>
             )}
           </dl>
-          {stats.speed === 0 && <p className="warn small">No drive: ships of this design can't leave their system.</p>}
+          {stats.speed === 0 && <p className="warn small">No lane drive: ships of this design can fly between the planets of the system they're built in, but can't reach another star.</p>}
 
           <div className="design-save">
             <input

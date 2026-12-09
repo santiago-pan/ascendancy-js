@@ -46,8 +46,9 @@ export function explainTurn(
       total: Math.min(settlerCap, settlers.ships + settlers.unclaimed),
       urgent: ai.state.colonies.filter((c) => c.empireId === empireId).length < 3,
     },
-    ...military,
+    // Scouts before warships: there is no war to fight until the neighbours are found.
     { role: "scout", total: unexplored > 0 ? p.scouts : 0, urgent: false },
+    ...military,
   ];
   ai.notes.demands = demands;
   planProduction(ai, demands);

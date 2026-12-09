@@ -67,6 +67,7 @@ describe("species abilities", () => {
       const gas = s.galaxy.planets.find((p) => p.kind === "gas")!;
       const e = empire(s, "a");
       const settler = arm(s, "a", "Ark", "hull_small", ["ion_drive", "colony_pod"], 1, gas.systemId);
+      settler.orbit = gas.id;
       if (!e.explored.includes(gas.systemId)) e.explored.push(gas.systemId);
       const r = resolveTurn(s, [{ empireId: "a", commands: [{ type: "Colonize", fleetId: settler.id, planetId: gas.id }] }]);
       expect(findColony(r.state, gas.id)?.empireId === "a", species).toBe(ok);

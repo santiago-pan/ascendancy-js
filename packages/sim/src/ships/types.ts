@@ -24,7 +24,10 @@ export interface Ship {
 /**
  * A group of ships that moves together. Fleets sit at a system, or travel
  * along a lane between two: `systemId` is where it is (or last left) and
- * `progress` is how far along the lane to `route[0]` it has come.
+ * `progress` is how far along the lane to `route[0]` it has come. Inside a
+ * system a fleet holds orbit at one planet, or waits at the system's edge
+ * where the lanes arrive; any ship can fly between them, but only ships with
+ * a lane drive can leave.
  */
 export interface Fleet {
   id: FleetId;
@@ -35,7 +38,11 @@ export interface Fleet {
   route: SystemId[];
   /** Distance covered on the lane from systemId to route[0]. In transit when > 0. */
   progress: number;
-  /** A planet in this system the fleet will settle when the turn resolves. */
+  /** The planet in this system the fleet orbits; null at the system's edge, where lanes arrive. */
+  orbit: PlanetId | null;
+  /** A planet in this system the fleet is flying to. It gets there when the turn resolves. */
+  bound: PlanetId | null;
+  /** A planet in this system the fleet will settle once it is in orbit there. */
   colonize: PlanetId | null;
   /** An enemy colony in this system the fleet's troops will storm when the turn resolves. */
   invade: PlanetId | null;

@@ -11,11 +11,17 @@ import { laneLengths, shortestPath, travelTurns } from "../src/ships/route";
 import type { Fleet } from "../src/ships/types";
 import { type Empire, type GameState, createGame, findColony } from "../src/state";
 import { type TurnEvent, applyOrders, resolveTurn } from "../src/turn";
+import { commandLimit } from "../src/ships/command";
+import { withLaneShips } from "./helpers";
 
-function game(empires = 1, seed = "ship-tests"): GameState {
+/** A new game, as empires start it: a homeworld and no ships. */
+function bare(empires = 1, seed = "ship-tests"): GameState {
   const ids = ["a", "b", "c", "d"].slice(0, empires);
   return createGame({ seed, galaxySize: "small", empires: ids.map((id) => ({ id, name: id.toUpperCase(), species: "quorra" })) });
 }
+
+/** A new game with a lane scout and a lane colony ship at each home. */
+const game = (empires = 1, seed = "ship-tests"): GameState => withLaneShips(bare(empires, seed));
 
 const empire = (s: GameState, id = "a"): Empire => s.empires.find((e) => e.id === id)!;
 const fleetsOf = (s: GameState, id = "a"): Fleet[] => s.fleets.filter((f) => f.empireId === id);
@@ -57,7 +63,9 @@ describe("designs", () => {
   });
 
   it("must fit the hull and use only researched parts", () => {
-    expect(designProblem("Ok", "hull_small", ["ion_drive", "pulse_laser"], [])).toBeNull();
+    expect(designProblem("Ok", "hull_small", ["pulse_laser"], [])).toBeNull();
+    expect(designProblem("X", "hull_small", ["ion_drive", "pulse_laser"], [])).toMatch(/isn't researched/);
+    expect(designProblem("Ok", "hull_small", ["ion_drive", "pulse_laser"], ["e_yards", "e_lanes"])).toBeNull();
     expect(designProblem("  ", "hull_small", [], [])).toMatch(/name/);
     expect(designProblem("X", "ion_drive", [], [])).toMatch(/not a hull/);
     expect(designProblem("X", "hull_small", ["ion_drive", "ion_drive", "ion_drive", "ion_drive"], [])).toMatch(/3 slots/);
@@ -69,6 +77,7 @@ describe("designs", () => {
 
   it("are saved by command, with unique names", () => {
     const s = game();
+    empire(s).research.known.push("e_lanes");
     const cmd: Command = { type: "DesignShip", name: "Lancer", hull: "hull_small", parts: ["ion_drive", "pulse_laser"] };
     const after = applyOrders(s, [{ empireId: "a", commands: [cmd] }]).state;
     const d = designNamed(after, "Lancer");
@@ -80,13 +89,13 @@ describe("designs", () => {
 });
 
 describe("a new game", () => {
-  it("gives every empire the starting designs, a scout and a settler at home, and its home explored", () => {
-    const s = game(2);
+  it("gives every empire the starting designs and its home explored, but no ships", () => {
+    const s = bare(2);
     for (const e of s.empires) {
       expect(e.designs.map((d) => d.name)).toEqual(CONTENT.ships.startingDesigns.map((d) => d.name));
-      const fleets = fleetsOf(s, e.id);
-      expect(fleets).toHaveLength(CONTENT.ships.startingShips.length);
-      for (const f of fleets) expect(f).toMatchObject({ systemId: e.homeSystemId, route: [], progress: 0 });
+      // The starting designs have no lane drive: they never leave their system.
+      for (const d of e.designs) expect(designStats(d).speed).toBe(0);
+      expect(fleetsOf(s, e.id)).toHaveLength(CONTENT.ships.startingShips.length);
       expect(e.explored).toEqual([e.homeSystemId]);
     }
     const ids = [...s.empires.flatMap((e) => e.designs.map((d) => d.id)), ...s.fleets.flatMap((f) => [f.id, ...f.ships.map((x) => x.id)])];
@@ -197,7 +206,7 @@ describe("movement", () => {
 
     s = applyOrders(s, [{ empireId: "a", commands: [{ type: "DesignShip", name: "Buoy", hull: "hull_small", parts: [] }] }]).state;
     const buoy = spawnFleet(s, empire(s), scout.systemId, [designNamed(s, "Buoy").id]);
-    expect(rejected(s, { type: "MoveFleet", fleetId: buoy.id, to: away })).toMatch(/no drive/);
+    expect(rejected(s, { type: "MoveFleet", fleetId: buoy.id, to: away })).toMatch(/lane drive/);
     expect(rejected(s, { type: "MoveFleet", fleetId: buoy.id, to: buoy.systemId })).toBeUndefined();
     expect(rejected(s, { type: "MoveFleet", fleetId: buoy.id, to: 9999 })).toMatch(/no such system/);
   });
@@ -205,9 +214,60 @@ describe("movement", () => {
   it("moves at the slowest ship's speed", () => {
     const s = game();
     const scout = fleetOf(s, "Pathfinder");
-    const settler = fleetOf(s, "Settler");
+    const settler = fleetOf(s, "Wayfarer");
     const merged = applyOrders(s, [{ empireId: "a", commands: [{ type: "MergeFleets", fleetId: scout.id, into: settler.id }] }]).state;
     expect(fleetStats(empire(merged), findFleet(merged, settler.id)!).speed).toBe(110);
+  });
+});
+
+describe("inside a system", () => {
+  /** A driveless colony ship at the edge of the home system, and a planet there it could settle. */
+  function setup() {
+    const s = bare();
+    const e = empire(s);
+    const ship = spawnFleet(s, e, e.homeSystemId, [designNamed(s, "Settler").id]);
+    const target = s.galaxy.systems[e.homeSystemId]!.planetIds.map((id) => s.galaxy.planets[id]!).find((p) => canSettle(p) && !findColony(s, p.id));
+    return { s, ship, target };
+  }
+
+  it("lets any ship fly between planets, but only lane drives leave", () => {
+    const { s, ship } = setup();
+    const e = empire(s);
+    const other = s.galaxy.systems[e.homeSystemId]!.planetIds.find((p) => p !== e.homePlanetId)!;
+    const r = turn(s, [{ type: "MoveInSystem", fleetId: ship.id, planetId: other }]);
+    expect(findFleet(r.state, ship.id)).toMatchObject({ systemId: e.homeSystemId, orbit: other, bound: null });
+    const away = laneAdjacency(s.galaxy)[e.homeSystemId]![0]!;
+    expect(rejected(s, { type: "MoveFleet", fleetId: ship.id, to: away })).toMatch(/lane drive/);
+    const elsewhere = s.galaxy.planets.find((p) => p.systemId !== e.homeSystemId)!;
+    expect(rejected(s, { type: "MoveInSystem", fleetId: ship.id, planetId: elsewhere.id })).toMatch(/isn't in this system/);
+  });
+
+  it("settles a planet of the home system without ever leaving it", () => {
+    const { s, ship, target } = setup();
+    if (!target) return; // nothing settleable at this home
+    let r = turn(s, [{ type: "Colonize", fleetId: ship.id, planetId: target.id }]);
+    expect(findColony(r.state, target.id)).toBeUndefined();
+    r = turn(r.state);
+    expect(findColony(r.state, target.id)).toMatchObject({ empireId: "a" });
+  });
+
+  it("only merges fleets at the same place", () => {
+    const { s, ship } = setup();
+    const e = empire(s);
+    const other = spawnFleet(s, e, e.homeSystemId, [designNamed(s, "Picket").id], e.homePlanetId);
+    expect(rejected(s, { type: "MergeFleets", fleetId: ship.id, into: other.id })).toMatch(/different places/);
+    ship.orbit = e.homePlanetId;
+    expect(rejected(s, { type: "MergeFleets", fleetId: ship.id, into: other.id })).toBeUndefined();
+  });
+
+  it("leaves orbit for the lanes and arrives at the edge of the next system", () => {
+    let s = game();
+    const scout = fleetOf(s, "Pathfinder");
+    scout.orbit = empire(s).homePlanetId;
+    const away = laneAdjacency(s.galaxy)[scout.systemId]![0]!;
+    s = turn(s, [{ type: "MoveFleet", fleetId: scout.id, to: away }]).state;
+    while (findFleet(s, scout.id)!.route.length > 0) s = turn(s).state;
+    expect(findFleet(s, scout.id)).toMatchObject({ systemId: away, orbit: null });
   });
 });
 
@@ -215,7 +275,7 @@ describe("fleet orders", () => {
   it("merge and split fleets holding position in the same system", () => {
     let s = game();
     const scout = fleetOf(s, "Pathfinder");
-    const settler = fleetOf(s, "Settler");
+    const settler = fleetOf(s, "Wayfarer");
     s = applyOrders(s, [{ empireId: "a", commands: [{ type: "MergeFleets", fleetId: scout.id, into: settler.id }] }]).state;
     expect(fleetsOf(s)).toHaveLength(1);
     expect(findFleet(s, settler.id)!.ships).toHaveLength(2);
@@ -239,14 +299,14 @@ describe("fleet orders", () => {
     const moving = applyOrders(s, [
       { empireId: "a", commands: [{ type: "MoveFleet", fleetId: mine.id, to: laneAdjacency(s.galaxy)[mine.systemId]![0]! }] },
     ]).state;
-    expect(rejected(moving, { type: "MergeFleets", fleetId: mine.id, into: fleetOf(s, "Settler").id })).toMatch(/holding/);
+    expect(rejected(moving, { type: "MergeFleets", fleetId: mine.id, into: fleetOf(s, "Wayfarer").id })).toMatch(/holding/);
   });
 });
 
 describe("colonization", () => {
   it("settles a planet with a colony ship, using up the ship", () => {
     let s = game();
-    const settler = fleetOf(s, "Settler");
+    const settler = fleetOf(s, "Wayfarer");
     const { planet } = nearestSettleable(s, settler.systemId);
     expect(rejected(s, { type: "Colonize", fleetId: settler.id, planetId: planet.id })).toMatch(/isn't in this system/);
 
@@ -254,7 +314,13 @@ describe("colonization", () => {
     while (findFleet(s, settler.id)!.route.length > 0) s = turn(s).state;
     expect(rejected(s, { type: "Colonize", fleetId: fleetOf(s, "Pathfinder").id, planetId: planet.id })).toBeDefined();
 
-    const r = turn(s, [{ type: "Colonize", fleetId: settler.id, planetId: planet.id }]);
+    // It arrives at the edge of the system, so it first flies into orbit...
+    expect(findFleet(s, settler.id)!.orbit).toBeNull();
+    const flying = turn(s, [{ type: "Colonize", fleetId: settler.id, planetId: planet.id }]);
+    expect(flying.events.map((e) => e.type)).not.toContain("ColonyFounded");
+    expect(findFleet(flying.state, settler.id)).toMatchObject({ orbit: planet.id, bound: null, colonize: planet.id });
+    // ...and settles the cycle after.
+    const r = turn(flying.state);
     expect(r.events).toContainEqual({ type: "ColonyFounded", empireId: "a", planetId: planet.id, fleetId: settler.id });
     const colony = findColony(r.state, planet.id)!;
     expect(colony).toMatchObject({ empireId: "a", population: CONTENT.colony.minPopulation });
@@ -265,11 +331,13 @@ describe("colonization", () => {
 
   it("gives a contested planet to one claimant, chosen by the turn's RNG", () => {
     const s = game(2);
-    const a = fleetOf(s, "Settler", "a");
-    const b = fleetOf(s, "Settler", "b");
+    const a = fleetOf(s, "Wayfarer", "a");
+    const b = fleetOf(s, "Wayfarer", "b");
     const { planet } = nearestSettleable(s, a.systemId);
-    a.systemId = planet.systemId;
-    b.systemId = planet.systemId;
+    for (const f of [a, b]) {
+      f.systemId = planet.systemId;
+      f.orbit = planet.id;
+    }
     const r = resolveTurn(s, [
       { empireId: "a", commands: [{ type: "Colonize", fleetId: a.id, planetId: planet.id }] },
       { empireId: "b", commands: [{ type: "Colonize", fleetId: b.id, planetId: planet.id }] },
@@ -299,16 +367,16 @@ describe("shipbuilding", () => {
   }
 
   it("needs a shipyard", () => {
-    const s = game();
-    const cmd: Command = { type: "QueueShip", planetId: empire(s).homePlanetId, design: designNamed(s, "Pathfinder").id };
+    const s = bare();
+    const cmd: Command = { type: "QueueShip", planetId: empire(s).homePlanetId, design: designNamed(s, "Picket").id };
     expect(rejected(s, cmd)).toMatch(/shipyard/);
     withShipyard(s);
     expect(rejected(s, cmd)).toBeUndefined();
     expect(rejected(s, { ...cmd, design: 9999 })).toMatch(/no such design/);
   });
 
-  it("builds a ship with colony industry and launches it as a new fleet", () => {
-    let s = game();
+  it("builds a ship with colony industry and launches it as a new fleet, in orbit of its yard", () => {
+    let s = bare();
     withShipyard(s);
     const design = designNamed(s, "Picket");
     s = turn(s, [{ type: "QueueShip", planetId: empire(s).homePlanetId, design: design.id }]).state;
@@ -320,12 +388,60 @@ describe("shipbuilding", () => {
     }
     expect(built).toBeDefined();
     const fleet = findFleet(s, (built as { fleetId: number }).fleetId)!;
-    expect(fleet).toMatchObject({ empireId: "a", systemId: empire(s).homeSystemId, ships: [{ design: design.id }] });
+    expect(fleet).toMatchObject({
+      empireId: "a",
+      systemId: empire(s).homeSystemId,
+      orbit: empire(s).homePlanetId,
+      ships: [{ design: design.id }],
+    });
     expect(fleet.name).toMatch(/^Picket \d+$/);
   });
 
+  it("launches one ship a cycle from each yard", () => {
+    const s = bare();
+    const colony = withShipyard(s);
+    const picket = designNamed(s, "Picket").id;
+    colony.progress = 10_000;
+    const r = turn(s, [
+      { type: "QueueShip", planetId: colony.planetId, design: picket },
+      { type: "QueueShip", planetId: colony.planetId, design: picket },
+    ]);
+    expect(r.events.filter((e) => e.type === "ShipBuilt")).toHaveLength(1);
+    expect(turn(r.state).events.filter((e) => e.type === "ShipBuilt")).toHaveLength(1);
+  });
+
+  it("stops at the navy's limit, which shipyards and other buildings raise", () => {
+    let s = bare();
+    expect(commandLimit(s, "a")).toBe(CONTENT.ships.baseCommand);
+    const colony = withShipyard(s);
+    const limit = commandLimit(s, "a");
+    expect(limit).toBe(CONTENT.ships.baseCommand + CONTENT.buildings[CONTENT.ships.shipyardBuilding]!.command!);
+    const queue: Command = { type: "QueueShip", planetId: colony.planetId, design: designNamed(s, "Picket").id };
+    s = applyOrders(s, [{ empireId: "a", commands: Array.from({ length: limit }, () => queue) }]).state;
+    expect(rejected(s, queue)).toMatch(/limit/);
+
+    // Ships in service count too: a full navy can't queue more.
+    const t = bare();
+    withShipyard(t);
+    for (let i = 0; i < limit; i++) spawnFleet(t, empire(t), empire(t).homeSystemId, [designNamed(t, "Picket").id]);
+    expect(rejected(t, queue)).toMatch(/limit/);
+    const dock = findColony(t, empire(t).homePlanetId)!.tiles.find((x) => x.building === null && x.terrain !== "rough")!;
+    dock.building = "drydock";
+    expect(rejected(t, queue)).toBeUndefined();
+  });
+
+  it("allows one shipyard and one dry dock per colony", () => {
+    let s = bare();
+    const colony = withShipyard(s);
+    empire(s).research.known.push("e_yards", "e_drydock");
+    const free = () => findColony(s, colony.planetId)!.tiles.findIndex((t, i) => t.building === null && t.terrain !== "rough" && !findColony(s, colony.planetId)!.queue.some((q) => q.kind === "building" && q.tile === i));
+    expect(rejected(s, { type: "QueueBuilding", planetId: colony.planetId, building: "shipyard", tile: free() })).toMatch(/only one/);
+    s = applyOrders(s, [{ empireId: "a", commands: [{ type: "QueueBuilding", planetId: colony.planetId, building: "drydock", tile: free() }] }]).state;
+    expect(rejected(s, { type: "QueueBuilding", planetId: colony.planetId, building: "drydock", tile: free() })).toMatch(/only one/);
+  });
+
   it("drops a queued ship if the shipyard is gone", () => {
-    const s = game();
+    const s = bare();
     const colony = withShipyard(s);
     const yard = colony.tiles.findIndex((t) => t.building === CONTENT.ships.shipyardBuilding);
     const r = turn(s, [
@@ -337,35 +453,41 @@ describe("shipbuilding", () => {
   });
 });
 
-describe("a scripted 60-turn game with ships", () => {
+describe("a scripted 100-cycle game with ships", () => {
+  /** Yards, then lane drives; settle the home system with driveless Settlers, then fly Wayfarers further out. */
   function play(turns: number): GameState {
-    let s = game(2, "ship-golden");
+    let s = bare(2, "ship-golden");
     for (let i = 0; i < turns; i++) {
       const batches = s.empires.map((e) => {
         const commands: Command[] = [];
-        if (i === 0) commands.push({ type: "QueueResearch", tech: "e_yards", position: "back" });
+        if (i === 0) {
+          commands.push({ type: "QueueResearch", tech: "e_yards", position: "back" });
+          commands.push({ type: "QueueResearch", tech: "e_lanes", position: "back" });
+        }
+        const wayfarer = e.designs.find((d) => d.name === "Wayfarer");
+        if (!wayfarer && e.research.known.includes("e_lanes")) {
+          commands.push({ type: "DesignShip", name: "Wayfarer", hull: "hull_small", parts: ["ion_drive", "colony_pod"] });
+        }
         for (const f of fleetsOf(s, e.id)) {
-          if (f.route.length > 0) continue;
+          if (f.route.length > 0 || f.bound !== null || f.colonize !== null) continue;
           const stats = fleetStats(e, f);
-          if (stats.colonizers.length > 0) {
-            const here = s.galaxy.systems[f.systemId]!.planetIds.find(
-              (p) => canSettle(s.galaxy.planets[p]!) && !findColony(s, p),
-            );
-            if (here !== undefined) commands.push({ type: "Colonize", fleetId: f.id, planetId: here });
-            else commands.push({ type: "MoveFleet", fleetId: f.id, to: nearestSettleable(s, f.systemId).planet.systemId });
-          } else {
-            const unexplored = s.galaxy.systems.find((x) => !e.explored.includes(x.id));
-            if (unexplored) commands.push({ type: "MoveFleet", fleetId: f.id, to: unexplored.id });
-          }
+          if (stats.colonizers.length === 0) continue;
+          const here = s.galaxy.systems[f.systemId]!.planetIds.find((p) => canSettle(s.galaxy.planets[p]!) && !findColony(s, p));
+          if (here !== undefined) commands.push({ type: "Colonize", fleetId: f.id, planetId: here });
+          else if (stats.speed > 0) commands.push({ type: "MoveFleet", fleetId: f.id, to: nearestSettleable(s, f.systemId).planet.systemId });
         }
         const home = findColony(s, e.homePlanetId)!;
         if (home.queue.length === 0) {
           const yard = home.tiles.some((t) => t.building === CONTENT.ships.shipyardBuilding);
           const free = home.tiles.findIndex((t) => t.building === null && t.terrain !== "rough");
+          const homeFree = s.galaxy.systems[e.homeSystemId]!.planetIds.some((p) => canSettle(s.galaxy.planets[p]!) && !findColony(s, p));
           if (!yard && e.research.known.includes("e_yards") && free >= 0) {
             commands.push({ type: "QueueBuilding", planetId: home.planetId, building: "shipyard", tile: free });
-          } else if (yard) {
-            commands.push({ type: "QueueShip", planetId: home.planetId, design: e.designs[1]!.id });
+          } else if (yard && (homeFree || wayfarer)) {
+            const design = homeFree ? e.designs.find((d) => d.name === "Settler")! : wayfarer!;
+            commands.push({ type: "QueueShip", planetId: home.planetId, design: design.id });
+          } else if (free >= 0) {
+            commands.push({ type: "QueueBuilding", planetId: home.planetId, building: "forge", tile: free });
           }
         }
         return { empireId: e.id, commands };
@@ -375,15 +497,15 @@ describe("a scripted 60-turn game with ships", () => {
     return s;
   }
 
-  it("explores, builds ships and settles new colonies", () => {
-    const s = play(60);
+  it("builds yards, settles at home first, then crosses the lanes", () => {
+    const s = play(100);
     for (const e of s.empires) {
-      expect(e.explored.length).toBeGreaterThan(5);
+      expect(e.research.known).toContain("e_lanes");
       expect(s.colonies.filter((c) => c.empireId === e.id).length).toBeGreaterThan(1);
     }
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(60))).toMatchInlineSnapshot(`"c83137a4"`);
+    expect(checksum(play(100))).toMatchInlineSnapshot(`"ab07b9af"`);
   });
 });

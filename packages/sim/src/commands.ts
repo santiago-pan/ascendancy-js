@@ -10,6 +10,7 @@ import {
   signTreaty,
   treatyProblem,
 } from "./diplomacy/relations";
+import { commandLimit, commandRoom } from "./ships/command";
 import { hasShipyard } from "./colony/phases";
 import { canSettle } from "./colony/surface";
 import type { PlanetId, SystemId } from "./galaxy/types";
@@ -49,6 +50,7 @@ export type Command =
   | DesignShip
   | QueueShip
   | MoveFleet
+  | MoveInSystem
   | Colonize
   | MergeFleets
   | SplitFleet
@@ -129,7 +131,22 @@ export interface MoveFleet {
   to: SystemId;
 }
 
-/** Settle a planet in the fleet's system with one of its colony ships, when the turn resolves. */
+/**
+ * Fly to a planet in the fleet's own system and hold orbit there. Any ship can,
+ * drive or not; it takes the rest of the turn. Ordering it to the planet it
+ * already orbits stops it.
+ */
+export interface MoveInSystem {
+  type: "MoveInSystem";
+  fleetId: FleetId;
+  planetId: PlanetId;
+}
+
+/**
+ * Settle a planet in the fleet's system with one of its colony ships. A fleet
+ * in orbit there settles it when the turn resolves; one elsewhere in the
+ * system flies there first and settles it the turn after.
+ */
 export interface Colonize {
   type: "Colonize";
   fleetId: FleetId;
@@ -150,7 +167,7 @@ export interface SplitFleet {
   ships: ShipId[];
 }
 
-/** Land the fleet's troops on an enemy colony in its system, when the turn resolves. */
+/** Land the fleet's troops on an enemy colony in its system when the turn resolves, flying into orbit first if need be. */
 export interface Invade {
   type: "Invade";
   fleetId: FleetId;
@@ -243,6 +260,12 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       }
       if (colony.queue.length >= MAX_QUEUE_LENGTH) return fail(`queue is full (${MAX_QUEUE_LENGTH})`);
       if (def.victory && hasVictoryBuilding(state, empireId)) return fail(`you can only raise one ${def.name}`);
+      if (def.maxPerColony !== undefined) {
+        const here =
+          colony.tiles.filter((t) => t.building === command.building).length +
+          colony.queue.filter((q) => q.kind === "building" && q.building === command.building).length;
+        if (here >= def.maxPerColony) return fail(`a colony can have only ${def.maxPerColony === 1 ? "one" : def.maxPerColony} ${def.name}`);
+      }
       return ok;
     }
     case "CancelQueued": {
@@ -285,6 +308,9 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (!colony || colony.empireId !== empireId) return fail("not your colony");
       if (!findDesign(empire, command.design)) return fail("no such design");
       if (!hasShipyard(colony)) return fail("this colony has no shipyard");
+      if (commandRoom(state, empireId) <= 0) {
+        return fail(`your navy is at its limit of ${commandLimit(state, empireId)} ships: build dry docks or fleet command to support more`);
+      }
       if (colony.queue.length >= MAX_QUEUE_LENGTH) return fail(`queue is full (${MAX_QUEUE_LENGTH})`);
       return ok;
     }
@@ -293,8 +319,16 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (!fleet) return fail("not your fleet");
       if (!Number.isInteger(command.to) || !state.galaxy.systems[command.to]) return fail("no such system");
       const stop = command.to === fleet.systemId && !inTransit(fleet);
-      if (!stop && fleetStats(empire, fleet).speed <= 0) return fail("the fleet has no drive");
+      if (!stop && fleetStats(empire, fleet).speed <= 0) return fail("it needs a lane drive to leave the system");
       if (planRoute(state, fleet, command.to) === null) return fail("no route there");
+      return ok;
+    }
+    case "MoveInSystem": {
+      const fleet = ownFleet(state, empireId, command.fleetId);
+      if (!fleet) return fail("not your fleet");
+      if (!isStationary(fleet)) return fail("the fleet is travelling a lane");
+      const planet = Number.isInteger(command.planetId) ? state.galaxy.planets[command.planetId] : undefined;
+      if (!planet || planet.systemId !== fleet.systemId) return fail("the planet isn't in this system");
       return ok;
     }
     case "Colonize": {
@@ -315,6 +349,7 @@ export function validateCommand(state: GameState, empireId: EmpireId, command: C
       if (fleet === into) return fail("a fleet can't merge with itself");
       if (!isStationary(fleet) || !isStationary(into)) return fail("both fleets must be holding position");
       if (fleet.systemId !== into.systemId) return fail("the fleets are in different systems");
+      if (fleet.orbit !== into.orbit || fleet.bound !== into.bound) return fail("the fleets are at different places in the system");
       return ok;
     }
     case "SplitFleet": {
@@ -427,6 +462,14 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
     case "MoveFleet": {
       const fleet = findFleet(draft, command.fleetId)!;
       fleet.route = planRoute(draft, fleet, command.to)!;
+      fleet.bound = null;
+      fleet.colonize = null;
+      fleet.invade = null;
+      return;
+    }
+    case "MoveInSystem": {
+      const fleet = findFleet(draft, command.fleetId)!;
+      fleet.bound = command.planetId === fleet.orbit ? null : command.planetId;
       fleet.colonize = null;
       fleet.invade = null;
       return;
@@ -434,12 +477,14 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
     case "Colonize": {
       const fleet = findFleet(draft, command.fleetId)!;
       fleet.colonize = command.planetId;
+      fleet.bound = command.planetId === fleet.orbit ? null : command.planetId;
       fleet.invade = null;
       return;
     }
     case "Invade": {
       const fleet = findFleet(draft, command.fleetId)!;
       fleet.invade = command.planetId;
+      fleet.bound = command.planetId === fleet.orbit ? null : command.planetId;
       fleet.colonize = null;
       return;
     }
@@ -466,6 +511,8 @@ export function applyCommand(draft: GameState, empireId: EmpireId, command: Comm
         systemId: fleet.systemId,
         route: [],
         progress: 0,
+        orbit: fleet.orbit,
+        bound: null,
         colonize: null,
         invade: null,
         ships,

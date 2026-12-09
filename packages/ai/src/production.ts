@@ -5,6 +5,7 @@ import {
   MAX_QUEUE_LENGTH,
   buildingAvailable,
   colonyYield,
+  commandRoom,
   designStats,
   empireModifiers,
   findDesign,
@@ -31,6 +32,12 @@ export interface ShipDemand {
   /** Build at the shipyard nearest this system, rather than the most productive one. */
   near?: SystemId;
 }
+
+/** Buildings that raise how many ships the empire can field. */
+const COMMAND_BUILDINGS = Object.entries(CONTENT.buildings)
+  .filter(([id, b]) => (b.command ?? 0) > 0 && id !== CONTENT.ships.shipyardBuilding)
+  .map(([id]) => id);
+const commandPerCost = (id: BuildingId) => (CONTENT.buildings[id]!.command ?? 0) / (CONTENT.buildings[id]!.cost + 30);
 
 /** At most this many items per colony queue, so ships and buildings take turns. */
 const QUEUE_DEPTH = 2;
@@ -97,7 +104,12 @@ function bestHousing(ai: Ai): BuildingId | null {
  * one, defences where enemies are near, food when it can't grow, housing when
  * it's full, and otherwise the most valuable producer for this empire.
  */
-function chooseBuilding(ai: Ai, colony: Colony, wantYard: boolean): { building: BuildingId; tile: number } | null {
+function chooseBuilding(
+  ai: Ai,
+  colony: Colony,
+  wantYard: boolean,
+  wantCommand = false,
+): { building: BuildingId; tile: number } | null {
   const tiles = freeTiles(ai, colony);
   if (tiles.length === 0) return null;
   const known = ai.empire.research.known;
@@ -109,11 +121,25 @@ function chooseBuilding(ai: Ai, colony: Colony, wantYard: boolean): { building: 
   const filling = tiles.length <= 2 && colony.population >= 4;
   if ((wantYard || filling) && can(yardId) && count(ai, yardId, colony) === 0) return plain(yardId);
 
+  // A navy at its limit needs dry docks or fleet command before it can grow.
+  if (wantCommand) {
+    const best = COMMAND_BUILDINGS.filter((id) => can(id) && count(ai, id, colony) === 0).sort(
+      (a, b) => commandPerCost(b) - commandPerCost(a),
+    )[0];
+    if (best) return plain(best);
+    // Nothing better yet: another shipyard adds room too.
+    if (can(yardId) && count(ai, yardId, colony) === 0) return plain(yardId);
+  }
+
   const threat = threatLevel(ai, colony);
+  if (threat >= 1 && can("barracks") && count(ai, "barracks", colony) === 0) return plain("barracks");
   if (can("battery") && count(ai, "battery", colony) < threat) return plain("battery");
   if (threat >= 2 && can("shield_grid") && count(ai, "shield_grid", colony) === 0 && count(ai, "battery", colony) >= 2) {
     return plain("shield_grid");
   }
+  if (threat >= 2 && can("planetary_shield") && count(ai, "planetary_shield", colony) === 0) return plain("planetary_shield");
+  if (threat >= 3 && can("defense_platform") && count(ai, "defense_platform", colony) < threat - 2) return plain("defense_platform");
+  if (threat >= 3 && can("citadel") && count(ai, "citadel", colony) === 0) return plain("citadel");
 
   const y = colonyYield(colony, empireModifiers(ai.empire));
   const room = y.housing - colony.population;
@@ -197,6 +223,10 @@ export function planProduction(ai: Ai, demands: ShipDemand[]): void {
 
   queueShips(true);
 
+  // Ships still wanted but no room for them: one colony raises the limit, unless one already is.
+  const raising = colonies.some((c) => c.queue.some((q) => q.kind === "building" && COMMAND_BUILDINGS.includes(q.building)));
+  let wantCommand = !raising && wanted.some((d) => d.missing > 0) && commandRoom(ai.state, ai.empire.id) <= 0;
+
   // One shipyard to start, and another for every few colonies, at the biggest colonies without one.
   const yardsWanted = 1 + Math.floor(colonies.length / CONTENT.ai.planning.shipyardColonies);
   const yardCount = colonies.filter((c) => hasShipyard(c) || count(ai, CONTENT.ships.shipyardBuilding, c) > 0).length;
@@ -216,8 +246,10 @@ export function planProduction(ai: Ai, demands: ShipDemand[]): void {
 
   for (const c of colonies) {
     if (c === gateSite || !open(c) || c.queue.some((q) => q.kind === "building")) continue;
-    const choice = chooseBuilding(ai, c, (yardCount < yardsWanted && c === yardSite) || c === frontSite);
-    if (choice) issue(ai, { type: "QueueBuilding", planetId: c.planetId, building: choice.building, tile: choice.tile });
+    const choice = chooseBuilding(ai, c, (yardCount < yardsWanted && c === yardSite) || c === frontSite, wantCommand);
+    if (choice && issue(ai, { type: "QueueBuilding", planetId: c.planetId, building: choice.building, tile: choice.tile })) {
+      if (COMMAND_BUILDINGS.includes(choice.building)) wantCommand = false;
+    }
   }
 
   queueShips(false);

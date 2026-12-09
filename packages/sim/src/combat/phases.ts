@@ -115,7 +115,7 @@ export const invasionPhase: Phase = (draft, ctx) => {
     const fail = (reason: string) =>
       ctx.events.push({ type: "InvasionAborted", empireId: fleet.empireId, fleetId: fleet.id, planetId, reason });
     const stats = fleetStats(empire, fleet);
-    if (!isStationary(fleet) || fleet.systemId !== planet.systemId || stats.troops === 0) {
+    if (!isStationary(fleet) || fleet.systemId !== planet.systemId || fleet.orbit !== planetId || stats.troops === 0) {
       fail("the fleet can't reach the planet");
       continue;
     }

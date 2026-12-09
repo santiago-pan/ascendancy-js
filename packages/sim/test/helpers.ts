@@ -5,13 +5,15 @@ import { spawnFleet } from "../src/ships/fleet";
 import type { Fleet } from "../src/ships/types";
 import { type Empire, type GameState, createGame } from "../src/state";
 
-/** A small game with these empires and species, in this order of ids. */
+/** A small game with these empires and species, in this order of ids, each with a lane scout and colony ship at home. */
 export function gameWith(species: Record<string, string>, seed = "diplomacy-tests"): GameState {
-  return createGame({
-    seed,
-    galaxySize: "small",
-    empires: Object.entries(species).map(([id, s]) => ({ id, name: id.toUpperCase(), species: s })),
-  });
+  return withLaneShips(
+    createGame({
+      seed,
+      galaxySize: "small",
+      empires: Object.entries(species).map(([id, s]) => ({ id, name: id.toUpperCase(), species: s })),
+    }),
+  );
 }
 
 export const empire = (s: GameState, id: string): Empire => s.empires.find((e) => e.id === id)!;
@@ -37,8 +39,20 @@ export function arm(s: GameState, id: string, name: string, hull: string, parts:
   return spawnFleet(s, e, at, Array.from({ length: count }, () => design.id));
 }
 
+/**
+ * Lane-capable ships for tests about travel between systems, which empires no
+ * longer start with: a Pathfinder scout and a Wayfarer colony ship at each home.
+ */
+export function withLaneShips(s: GameState): GameState {
+  for (const e of s.empires) {
+    arm(s, e.id, "Pathfinder", "hull_small", ["ion_drive", "ion_drive"], 1, e.homeSystemId);
+    arm(s, e.id, "Wayfarer", "hull_small", ["ion_drive", "colony_pod"], 1, e.homeSystemId);
+  }
+  return s;
+}
+
 export const picket = (s: GameState, id: string, count: number, at: number) =>
-  arm(s, id, "Picket", "hull_small", ["ion_drive", "pulse_laser", "pulse_laser"], count, at);
+  arm(s, id, "Gunship", "hull_small", ["ion_drive", "pulse_laser", "pulse_laser"], count, at);
 export const troopers = (s: GameState, id: string, count: number, at: number) =>
   arm(s, id, "Lander", "hull_small", ["ion_drive", "troop_bay", "troop_bay"], count, at);
 

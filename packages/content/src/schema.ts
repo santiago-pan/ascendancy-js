@@ -124,6 +124,10 @@ export const BuildingSchema = z.object({
   /** Workers fill lower numbers first. */
   staffingPriority: int(),
   defense: DefenseSchema.optional(),
+  /** Ships the empire can field thanks to this building. */
+  command: nonNegInt().optional(),
+  /** At most this many on one colony. */
+  maxPerColony: posInt().optional(),
   /** Completing it wins the game. An empire may only build one. */
   victory: z.boolean().optional(),
 });
@@ -208,6 +212,8 @@ export const ShipRulesSchema = z.object({
   /** Colonies need this building to build ships. */
   shipyardBuilding: z.string(),
   maxDesigns: posInt(),
+  /** Ships an empire can field before counting the buildings that add command. */
+  baseCommand: nonNegInt(),
   /** Every empire starts with these designs... */
   startingDesigns: z.array(z.object({ name: z.string().min(1), hull: z.string(), parts: z.array(z.string()) })).min(1),
   /** ...and one ship of each of these (indexes into startingDesigns) at home. */

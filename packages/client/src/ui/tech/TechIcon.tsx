@@ -270,6 +270,95 @@ const G: Record<string, ReactNode> = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  droplet: <path d="M12 3.5c3.5 4.5 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2.5-6.2 6-10.7z" />,
+  lane: (
+    <>
+      <circle cx="5" cy="17" r="2" />
+      <circle cx="19" cy="7" r="2" />
+      <path d="M7 15.6l10-7.2" />
+      <path d="M13.5 8.2l3.5.2-1.3 3.2" />
+    </>
+  ),
+  dock: (
+    <>
+      <path d="M3.5 7h17M3.5 17h17M6 7v10M18 7v10" />
+      <path d="M9 12h6l-1.8-2M15 12l-1.8 2" />
+    </>
+  ),
+  arm: (
+    <>
+      <path d="M4 20h8M8 20v-4l5-6 4 2" />
+      <circle cx="8" cy="16" r="1.4" />
+      <circle cx="13" cy="10" r="1.4" />
+      <path d="M17 12l2.5-1.5M17 12l1.5 2.5" />
+    </>
+  ),
+  platform: (
+    <>
+      <path d="M4 14h16l-2 4H6z" />
+      <path d="M12 14V8M12 8l5-3M9 11h6" />
+    </>
+  ),
+  reactive: (
+    <>
+      <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />
+      <path d="M12 8l-2 4h4l-2 4" />
+    </>
+  ),
+  ion: (
+    <>
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+      <path d="M6.5 6.5l1.5 1.5M16 16l1.5 1.5M6.5 17.5L8 16M16 8l1.5-1.5" />
+    </>
+  ),
+  hexgrid: (
+    <>
+      <path d="M8 4.5l4 2.3v4.6l-4 2.3-4-2.3V6.8z" />
+      <path d="M16 11.2l4 2.3v4.6l-4 2.3-4-2.3v-4.6z" />
+      <path d="M12 6.8l4 2.3v2.1" />
+    </>
+  ),
+  skyshield: (
+    <>
+      <path d="M3.5 18.5h17" />
+      <path d="M5 18.5a7 7 0 0 1 14 0" />
+      <path d="M8.5 18.5a3.5 3.5 0 0 1 7 0" />
+    </>
+  ),
+  flask: (
+    <>
+      <path d="M9.5 3.5h5M10.5 3.5v5L5 18.5a1.3 1.3 0 0 0 1.1 2h11.8a1.3 1.3 0 0 0 1.1-2l-5.5-10v-5" />
+      <path d="M7.5 14.5h9" />
+    </>
+  ),
+  helmet: (
+    <>
+      <path d="M4.5 15a7.5 7.5 0 0 1 15 0v2h-15z" />
+      <path d="M12 7.5V5M9 17v3h6v-3" />
+    </>
+  ),
+  house: (
+    <>
+      <path d="M4 11l8-6.5 8 6.5" />
+      <path d="M6 9.5V20h12V9.5" />
+      <path d="M10 20v-5h4v5" />
+    </>
+  ),
+  chevrons: (
+    <>
+      <path d="M6 9l6-4 6 4" />
+      <path d="M6 14l6-4 6 4" />
+      <path d="M6 19l6-4 6 4" />
+    </>
+  ),
+  tower: (
+    <>
+      <path d="M6 20.5V8h12v12.5" />
+      <path d="M5 8V4.5h2.5V6h2V4.5h5V6h2V4.5H19V8" />
+      <path d="M10.5 20.5v-4a1.5 1.5 0 0 1 3 0v4" />
+    </>
+  ),
 };
 
 const TECH_GLYPH: Record<string, string> = {
@@ -305,6 +394,20 @@ const TECH_GLYPH: Record<string, string> = {
   s_culture: "people",
   s_senate: "columns",
   s_keystone: "arch",
+  b_hydro: "droplet",
+  e_lanes: "lane",
+  e_drydock: "dock",
+  e_automation: "arm",
+  e_platform: "platform",
+  e_reactive: "reactive",
+  p_ion: "ion",
+  p_lattice: "hexgrid",
+  p_shield: "skyshield",
+  p_institute: "flask",
+  s_garrison: "helmet",
+  s_civil: "house",
+  s_command: "chevrons",
+  s_citadel: "tower",
 };
 
 export const BRANCH_GLYPH: Record<TechBranch, string> = {

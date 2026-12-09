@@ -1,4 +1,4 @@
-import type { GameState } from "@game/sim";
+import { type GameState, fleetStats } from "@game/sim";
 
 /** What the coach looks at to decide which tip to show. */
 export interface CoachContext {
@@ -51,16 +51,10 @@ export const COACH_STEPS: readonly CoachStep[] = [
   {
     id: "research",
     title: "Choose research",
-    text: "Open Research (R) and pick a technology. New techs unlock buildings, ship parts and, in the end, the Keystone Gate.",
-    done: (c) => me(c).research.queue.length > 0,
-  },
-  {
-    id: "fleet",
-    title: "Send out a ship",
     text:
-      "Close this screen and pick one of your fleets from the empire list, then click a star to plot a course. " +
-      "Scouts find worlds worth settling; star lanes are the only way to travel.",
-    done: (c) => myFleets(c).some((f) => f.route.length > 0),
+      "Open Research (R) and pick a technology. New techs unlock buildings, ship parts and, in the end, the Keystone Gate. " +
+      "Your empire starts without ships: Orbital Yards is the first step to a navy.",
+    done: (c) => me(c).research.queue.length > 0,
   },
   {
     id: "endTurn",
@@ -69,13 +63,35 @@ export const COACH_STEPS: readonly CoachStep[] = [
     done: (c) => c.game.turn > c.startTurn,
   },
   {
+    id: "shipyard",
+    title: "A shipyard",
+    text:
+      "Once Orbital Yards is researched, build an Orbital Shipyard on your homeworld. It builds one ship a cycle. " +
+      "Your navy is limited too: shipyards, dry docks and fleet commands each support a few more ships.",
+    done: (c) =>
+      myFleets(c).length > 0 ||
+      myColonies(c).some(
+        (col) => col.tiles.some((t) => t.building === "shipyard") || col.queue.some((q) => q.kind === "building" && q.building === "shipyard"),
+      ),
+    when: (c) => c.game.turn > c.startTurn,
+  },
+  {
     id: "settle",
     title: "Grow your empire",
     text:
-      "Build a colony ship at a shipyard, fly it to a habitable world and choose Settle in the system view. " +
-      "More colonies mean more of everything.",
+      "Build a Settler at your shipyard, open your home system, select a free planet and choose Settle. " +
+      "Ships fly between planets in a cycle, but reaching another star needs Lane Drives.",
     done: (c) => myColonies(c).length > 1,
     when: (c) => c.game.turn > c.startTurn,
+  },
+  {
+    id: "fleet",
+    title: "Cross the lanes",
+    text:
+      "You have a ship with a lane drive. Pick it from the empire list, then click a star to plot a course. " +
+      "Scouts find worlds worth settling; star lanes are the only way between stars.",
+    done: (c) => myFleets(c).some((f) => f.route.length > 0),
+    when: (c) => myFleets(c).some((f) => fleetStats(me(c), f).speed > 0),
   },
   {
     id: "neighbours",

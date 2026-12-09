@@ -28,7 +28,8 @@ function near(adj: number[][], systems: Iterable<SystemId>, range: number): Set<
 }
 
 /**
- * Diplomacy: empires that catch sight of each other make contact; treaties pay
+ * Diplomacy: empires that catch sight of each other, or chart a system the
+ * other has settled, make contact; treaties pay
  * out; attitudes move with borders, treaties, war and what happened this turn;
  * and offers nobody took up lapse.
  */
@@ -36,8 +37,9 @@ export const diplomacyPhase: Phase = (draft, ctx) => {
   const rules = CONTENT.diplomacy;
   const active = draft.empires.filter((e) => !e.eliminated);
 
-  // First contact.
+  // First contact: catching sight of each other, or charting a system where the other has a colony.
   const seen = new Map(active.map((e) => [e.id, visibleSystems(draft, e.id)]));
+  for (const e of ctx.events) if (e.type === "SystemExplored") seen.get(e.empireId)?.add(e.systemId);
   const where = new Map(active.map((e) => [e.id, presence(draft, e.id)]));
   for (let i = 0; i < active.length; i++) {
     for (let j = i + 1; j < active.length; j++) {

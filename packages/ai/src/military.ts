@@ -199,11 +199,12 @@ export function planMilitary(ai: Ai): ShipDemand[] {
   const isArmy = (f: Fleet) => fleetKind(ai, f) === "army";
   const armed = (f: Fleet) => addFleet(emptyForce(), ai.empire, f).guns.length > 0;
 
-  // Ships holding in the same system fight better as one fleet.
-  const bySystem = new Map<SystemId, Fleet[]>();
+  // Ships holding at the same place in a system fight better as one fleet.
+  const bySystem = new Map<string, Fleet[]>();
   for (const f of myFleets(ai)) {
     if (!isArmy(f) || !isStationary(f)) continue;
-    bySystem.set(f.systemId, [...(bySystem.get(f.systemId) ?? []), f]);
+    const place = `${f.systemId}:${f.orbit}:${f.bound}`;
+    bySystem.set(place, [...(bySystem.get(place) ?? []), f]);
   }
   for (const group of bySystem.values()) {
     for (const f of group.slice(1)) issue(ai, { type: "MergeFleets", fleetId: f.id, into: group[0]!.id });

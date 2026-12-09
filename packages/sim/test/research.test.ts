@@ -156,7 +156,7 @@ describe("research commands", () => {
 describe("research phase", () => {
   it("banks points with an empty queue and spends them when a tech is queued", () => {
     let s = solo();
-    for (let i = 0; i < 10; i++) s = resolveTurn(s, []).state;
+    while (empire(s).stockpile.research < CONTENT.techs.p_field!.cost) s = resolveTurn(s, []).state;
     const banked = empire(s).stockpile.research;
     expect(banked).toBeGreaterThanOrEqual(CONTENT.techs.p_field!.cost);
 
@@ -223,7 +223,7 @@ describe("a scripted 80-turn game with research", () => {
   });
 
   it("is pinned to a golden checksum (update only when rules change on purpose)", () => {
-    expect(checksum(play(80))).toMatchInlineSnapshot(`"bc9d36b7"`);
+    expect(checksum(play(80))).toMatchInlineSnapshot(`"f6db9212"`);
   });
 });
 

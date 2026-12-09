@@ -3,97 +3,111 @@
     "name": "Scout Hull",
     "category": "hull",
     "description": "A light frame with room for a few components.",
-    "cost": 12,
+    "cost": 36,
     "slots": 3,
     "mass": 1,
-    "structure": 10
+    "structure": 40
   },
   "hull_medium": {
     "name": "Frigate Hull",
     "category": "hull",
     "description": "A mid-sized frame balancing space and speed.",
-    "cost": 30,
+    "cost": 90,
     "slots": 6,
     "mass": 2,
-    "structure": 30
+    "structure": 120
   },
   "hull_large": {
     "name": "Capital Hull",
     "category": "hull",
     "description": "A massive keel with room for a full battery of systems.",
-    "cost": 70,
+    "cost": 210,
     "slots": 10,
     "mass": 4,
-    "structure": 80
+    "structure": 320
   },
   "ion_drive": {
     "name": "Ion Drive",
     "category": "drive",
-    "description": "Slow but dependable lane propulsion.",
-    "cost": 6,
+    "description": "The first drive able to cross a star lane. Slow but dependable.",
+    "cost": 18,
     "thrust": 110
   },
   "fusion_drive": {
     "name": "Fusion Drive",
     "category": "drive",
     "description": "Faster lane transit on a contained fusion torch.",
-    "cost": 12,
+    "cost": 36,
     "thrust": 170
   },
   "fold_drive": {
     "name": "Fold Drive",
     "category": "drive",
     "description": "Folds the lane itself to cut transit times sharply.",
-    "cost": 24,
+    "cost": 72,
     "thrust": 280
   },
   "pulse_laser": {
     "name": "Pulse Laser",
     "category": "weapon",
     "description": "A basic short-range energy weapon.",
-    "cost": 6,
+    "cost": 15,
     "attack": 3
+  },
+  "ion_cannon": {
+    "name": "Ion Cannon",
+    "category": "weapon",
+    "description": "Charged ion bolts: harder hitting than a laser, cheaper than plasma.",
+    "cost": 24,
+    "attack": 4
   },
   "plasma_lance": {
     "name": "Plasma Lance",
     "category": "weapon",
     "description": "A magnetically confined plasma jet that burns through armor.",
-    "cost": 14,
+    "cost": 35,
     "attack": 6
   },
   "particle_beam": {
     "name": "Particle Beam",
     "category": "weapon",
     "description": "A long-range accelerator weapon.",
-    "cost": 22,
+    "cost": 55,
     "attack": 9
   },
   "deflector": {
     "name": "Deflector",
     "category": "shield",
     "description": "A field that turns aside incoming fire.",
-    "cost": 8,
+    "cost": 20,
     "shield": 3
   },
   "phase_shield": {
     "name": "Phase Shield",
     "category": "shield",
     "description": "Shifts part of the hull out of phase to shed damage.",
-    "cost": 18,
+    "cost": 45,
     "shield": 6
   },
   "armor_plate": {
     "name": "Composite Armor",
     "category": "armor",
     "description": "Layered plating that soaks up hits.",
-    "cost": 6,
-    "armor": 8
+    "cost": 15,
+    "armor": 30
+  },
+  "reactive_armor": {
+    "name": "Reactive Armor",
+    "category": "armor",
+    "description": "Plating that answers each hit with a blast of its own.",
+    "cost": 40,
+    "armor": 70
   },
   "colony_pod": {
     "name": "Colony Pod",
     "category": "special",
     "description": "Settlers and equipment to found a colony. Consumed on landing.",
-    "cost": 45,
+    "cost": 70,
     "ability": "colonize",
     "amount": 1
   },
@@ -101,7 +115,7 @@
     "name": "Deep Scanner",
     "category": "special",
     "description": "Extends a ship's sensor range.",
-    "cost": 10,
+    "cost": 25,
     "ability": "sensor",
     "amount": 1
   },
@@ -109,7 +123,7 @@
     "name": "Troop Bay",
     "category": "special",
     "description": "Carries ground forces for planetary invasion.",
-    "cost": 12,
+    "cost": 30,
     "ability": "troops",
     "amount": 4
   }

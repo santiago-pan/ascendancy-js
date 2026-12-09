@@ -1,3 +1,4 @@
+export * from "./command";
 export * from "./design";
 export * from "./explore";
 export * from "./fleet";

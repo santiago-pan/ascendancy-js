@@ -17,7 +17,7 @@
     "defense": {
       "attack": 0,
       "shield": 0,
-      "structure": 20,
+      "structure": 80,
       "troops": 2
     }
   },
@@ -198,6 +198,27 @@
     "buildable": true,
     "staffingPriority": 3
   },
+  "institute": {
+    "name": "Research Institute",
+    "description": "A whole campus of laboratories.",
+    "cost": 140,
+    "workers": 1,
+    "housing": 0,
+    "output": {
+      "research": 8
+    },
+    "adjacency": [
+      {
+        "neighbor": "data_vault",
+        "bonus": {
+          "research": 2
+        }
+      }
+    ],
+    "buildable": true,
+    "staffingPriority": 3,
+    "maxPerColony": 1
+  },
   "consulate": {
     "name": "Consulate",
     "description": "Hosts envoys and traders. Gains standing from nearby Assembly Halls.",
@@ -231,14 +252,44 @@
   },
   "shipyard": {
     "name": "Orbital Shipyard",
-    "description": "Docks and gantries for building starships. A colony needs one to build ships.",
-    "cost": 50,
+    "description": "Orbital slips for building ships, one a cycle. Supports 1 more ship in your navy. One per colony.",
+    "cost": 60,
     "workers": 0,
     "housing": 0,
     "output": {},
     "adjacency": [],
     "buildable": true,
-    "staffingPriority": 5
+    "staffingPriority": 5,
+    "command": 1,
+    "maxPerColony": 1
+  },
+  "drydock": {
+    "name": "Dry Dock",
+    "description": "A pressurised dock for refits and repairs. Supports 2 more ships in your navy. One per colony.",
+    "cost": 90,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5,
+    "command": 2,
+    "maxPerColony": 1
+  },
+  "fleet_command": {
+    "name": "Fleet Command",
+    "description": "Staff, charts and signals for a larger navy. Supports 3 more ships. One per colony.",
+    "cost": 130,
+    "workers": 1,
+    "housing": 0,
+    "output": {
+      "influence": 1
+    },
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 4,
+    "command": 3,
+    "maxPerColony": 1
   },
   "battery": {
     "name": "Orbital Battery",
@@ -251,9 +302,9 @@
     "buildable": true,
     "staffingPriority": 5,
     "defense": {
-      "attack": 6,
+      "attack": 8,
       "shield": 0,
-      "structure": 30,
+      "structure": 120,
       "troops": 4
     }
   },
@@ -270,9 +321,79 @@
     "defense": {
       "attack": 0,
       "shield": 3,
-      "structure": 20,
+      "structure": 80,
       "troops": 0
     }
+  },
+  "barracks": {
+    "name": "Barracks",
+    "description": "Quarters and armouries for a standing garrison.",
+    "cost": 30,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5,
+    "defense": {
+      "attack": 0,
+      "shield": 0,
+      "structure": 20,
+      "troops": 8
+    }
+  },
+  "defense_platform": {
+    "name": "Defence Platform",
+    "description": "An armed station in high orbit, with heavy guns and thick plating.",
+    "cost": 130,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5,
+    "defense": {
+      "attack": 14,
+      "shield": 0,
+      "structure": 200,
+      "troops": 0
+    }
+  },
+  "planetary_shield": {
+    "name": "Planetary Shield",
+    "description": "A field over the whole world that blunts every shot fired at it.",
+    "cost": 110,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5,
+    "defense": {
+      "attack": 0,
+      "shield": 6,
+      "structure": 100,
+      "troops": 0
+    },
+    "maxPerColony": 1
+  },
+  "citadel": {
+    "name": "Citadel",
+    "description": "A fortress world's heart: guns, shields, deep bunkers and a garrison to match.",
+    "cost": 240,
+    "workers": 0,
+    "housing": 0,
+    "output": {},
+    "adjacency": [],
+    "buildable": true,
+    "staffingPriority": 5,
+    "defense": {
+      "attack": 20,
+      "shield": 4,
+      "structure": 300,
+      "troops": 20
+    },
+    "maxPerColony": 1
   },
   "keystone": {
     "name": "Keystone Gate",

@@ -10,6 +10,9 @@ import {
   type Tile,
   buildingAvailable,
   colonyYield,
+  commandLimit,
+  shipsInService,
+  shipsQueued,
   designStats,
   empireModifiers,
   hasShipyard,
@@ -241,7 +244,7 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
               </>
             ) : (
               <p className="muted small">
-                {colony ? "Another empire's colony." : "Unsettled. Send a fleet with a colony ship to settle it."}
+                {colony ? "Another empire's colony." : "Unsettled. A ship with a colony pod in orbit can settle it."}
               </p>
             )}
 
@@ -322,9 +325,15 @@ function queueItemInfo(game: GameState, colony: Colony, q: QueueItem) {
 function ShipyardPanel({ game, colony, onCommand }: { game: GameState; colony: Colony; onCommand(c: Command): void }) {
   const empire = game.empires.find((e) => e.id === colony.empireId)!;
   const yard = hasShipyard(colony);
+  const limit = commandLimit(game, colony.empireId);
+  const used = shipsInService(game, colony.empireId) + shipsQueued(game, colony.empireId);
+  const full = used >= limit;
   return (
     <>
       <h3>Ships</h3>
+      <p className={`small navy-limit${full ? " warn" : " muted"}`} title="Shipyards, dry docks and fleet commands raise the limit">
+        Navy {used}/{limit} ships{full ? ": build a dry dock or fleet command to support more" : ""}
+      </p>
       {!yard ? (
         <p className="muted small">
           Needs an {CONTENT.buildings[CONTENT.ships.shipyardBuilding]!.name} on this colony to build ships.
@@ -337,6 +346,7 @@ function ShipyardPanel({ game, colony, onCommand }: { game: GameState; colony: C
               <li key={d.id}>
                 <button
                   className="build-item"
+                  disabled={full}
                   onClick={() => onCommand({ type: "QueueShip", planetId: colony.planetId, design: d.id })}
                 >
                   <span className="build-glyph" style={{ background: SHIP_STYLE.color }}>
@@ -345,7 +355,8 @@ function ShipyardPanel({ game, colony, onCommand }: { game: GameState; colony: C
                   <span className="build-name">{d.name}</span>
                   <span className="muted small build-cost">{s.cost} ind</span>
                   <span className="small build-stats">
-                    {s.speed} ly/cycle{s.attack ? ` · attack ${s.attack}` : ""}
+                    {s.speed > 0 ? `${s.speed} ly/cycle` : "stays in system"}
+                    {s.attack ? ` · attack ${s.attack}` : ""}
                     {s.colonize ? " · colony pod" : ""}
                     {s.sensor ? ` · sensors ${s.sensor}` : ""}
                   </span>

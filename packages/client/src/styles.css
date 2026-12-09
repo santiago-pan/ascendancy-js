@@ -50,6 +50,21 @@ body,
 
 /* ---------- 3D labels ---------- */
 
+.fleet-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+  white-space: nowrap;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.fleet-label.selected {
+  opacity: 1;
+  font-size: 11px;
+}
+
 .star-label,
 .planet-label {
   font-size: 11px;
@@ -1597,6 +1612,33 @@ button.todo-item:hover {
   display: block;
   width: 100%;
   margin-top: 8px;
+}
+
+.orbit-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.orbit-options .tiny {
+  width: 100%;
+}
+
+button.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 6px;
+  border-radius: 99px;
+  font-size: 12px;
+  background: rgba(20, 30, 56, 0.7);
+}
+
+button.chip.active {
+  border-color: var(--accent);
+  background: rgba(60, 95, 170, 0.4);
 }
 
 .settle-options {

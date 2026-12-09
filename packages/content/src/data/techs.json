@@ -4,7 +4,7 @@
     "description": "Manufactured growth media make every dome more productive.",
     "branch": "biology",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [],
@@ -25,7 +25,7 @@
     "description": "Smarter interiors fit more families into the same stack.",
     "branch": "biology",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [],
@@ -44,7 +44,7 @@
     "description": "Organisms designed for yield rather than taste.",
     "branch": "biology",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "b_soil"
     ],
@@ -56,12 +56,35 @@
     },
     "effects": []
   },
+  "b_hydro": {
+    "name": "Hydroponic Stacks",
+    "description": "Grow domes stacked ten storeys high.",
+    "branch": "biology",
+    "tier": 2,
+    "cost": 150,
+    "prereqs": [
+      "b_soil"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "grow_dome",
+        "bonus": {
+          "food": 1
+        }
+      }
+    ]
+  },
   "b_arcology": {
     "name": "Arcology Design",
     "description": "Whole cities raised as single sealed structures.",
     "branch": "biology",
     "tier": 3,
-    "cost": 130,
+    "cost": 280,
     "prereqs": [
       "b_compact",
       "e_modular"
@@ -79,7 +102,7 @@
     "description": "Vat cultures that feed each other's waste back in.",
     "branch": "biology",
     "tier": 3,
-    "cost": 130,
+    "cost": 280,
     "prereqs": [
       "b_vat"
     ],
@@ -102,7 +125,7 @@
     "description": "Longer, healthier lives make for a steadier core population.",
     "branch": "biology",
     "tier": 4,
-    "cost": 220,
+    "cost": 460,
     "prereqs": [
       "b_symbiosis"
     ],
@@ -126,7 +149,7 @@
     "description": "Seed whole biomes. Domes become gardens.",
     "branch": "biology",
     "tier": 5,
-    "cost": 340,
+    "cost": 720,
     "prereqs": [
       "b_longevity",
       "e_shaping"
@@ -150,7 +173,7 @@
     "description": "Standard parts and swappable tooling for every forge.",
     "branch": "engineering",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [],
@@ -168,10 +191,10 @@
   },
   "e_yards": {
     "name": "Orbital Yards",
-    "description": "Construct docks in orbit to build starships.",
+    "description": "Orbital slips where your first ships are built. They can fly between the planets of their own system, but not yet across the star lanes.",
     "branch": "engineering",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [
@@ -186,7 +209,7 @@
     "description": "Reach the rich seams far below the crust.",
     "branch": "engineering",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "e_modular"
     ],
@@ -203,7 +226,7 @@
     "description": "Grade and stabilise broken land so it can be built on.",
     "branch": "engineering",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "e_modular"
     ],
@@ -218,29 +241,12 @@
       }
     ]
   },
-  "e_fusion": {
-    "name": "Fusion Drives",
-    "description": "Contained fusion torches for faster lane transit.",
-    "branch": "engineering",
-    "tier": 2,
-    "cost": 70,
-    "prereqs": [
-      "e_yards"
-    ],
-    "unlocks": {
-      "buildings": [],
-      "parts": [
-        "fusion_drive"
-      ]
-    },
-    "effects": []
-  },
   "e_frames": {
     "name": "Frigate Frames",
     "description": "Larger hulls with room for real armament.",
     "branch": "engineering",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "e_yards"
     ],
@@ -252,12 +258,63 @@
     },
     "effects": []
   },
+  "e_lanes": {
+    "name": "Lane Drives",
+    "description": "Drives that can carry a ship along a star lane to another system.",
+    "branch": "engineering",
+    "tier": 2,
+    "cost": 150,
+    "prereqs": [
+      "e_yards"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "ion_drive"
+      ]
+    },
+    "effects": []
+  },
+  "e_drydock": {
+    "name": "Dry Docks",
+    "description": "Bigger yards for refitting, repairing and crewing more ships.",
+    "branch": "engineering",
+    "tier": 2,
+    "cost": 150,
+    "prereqs": [
+      "e_yards"
+    ],
+    "unlocks": {
+      "buildings": [
+        "drydock"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
+  "e_fusion": {
+    "name": "Fusion Drives",
+    "description": "Contained fusion torches for faster lane transit.",
+    "branch": "engineering",
+    "tier": 3,
+    "cost": 280,
+    "prereqs": [
+      "e_lanes"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "fusion_drive"
+      ]
+    },
+    "effects": []
+  },
   "e_armor": {
     "name": "Composite Armor",
     "description": "Layered plating for warships.",
     "branch": "engineering",
     "tier": 3,
-    "cost": 130,
+    "cost": 280,
     "prereqs": [
       "e_frames"
     ],
@@ -274,7 +331,7 @@
     "description": "Assembly at the molecular scale.",
     "branch": "engineering",
     "tier": 3,
-    "cost": 130,
+    "cost": 280,
     "prereqs": [
       "e_drill",
       "p_compute"
@@ -287,12 +344,59 @@
     },
     "effects": []
   },
+  "e_automation": {
+    "name": "Automated Forges",
+    "description": "Forges and drills that run through the night.",
+    "branch": "engineering",
+    "tier": 3,
+    "cost": 280,
+    "prereqs": [
+      "e_drill"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "forge",
+        "bonus": {
+          "industry": 1
+        }
+      },
+      {
+        "type": "buildingOutput",
+        "building": "deep_drill",
+        "bonus": {
+          "industry": 1
+        }
+      }
+    ]
+  },
+  "e_platform": {
+    "name": "Defence Platforms",
+    "description": "Armed stations parked in high orbit over your worlds.",
+    "branch": "engineering",
+    "tier": 3,
+    "cost": 280,
+    "prereqs": [
+      "e_drydock"
+    ],
+    "unlocks": {
+      "buildings": [
+        "defense_platform"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
   "e_keel": {
     "name": "Capital Keels",
     "description": "The engineering to hold a capital ship together.",
     "branch": "engineering",
     "tier": 4,
-    "cost": 220,
+    "cost": 460,
     "prereqs": [
       "e_frames",
       "e_nano"
@@ -305,12 +409,29 @@
     },
     "effects": []
   },
+  "e_reactive": {
+    "name": "Reactive Armor",
+    "description": "Plating that blasts back at whatever hits it.",
+    "branch": "engineering",
+    "tier": 4,
+    "cost": 460,
+    "prereqs": [
+      "e_armor"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "reactive_armor"
+      ]
+    },
+    "effects": []
+  },
   "e_fold": {
     "name": "Fold Drive",
     "description": "Put fold theory to work in an engine.",
     "branch": "engineering",
     "tier": 5,
-    "cost": 340,
+    "cost": 720,
     "prereqs": [
       "e_fusion",
       "p_fold"
@@ -328,7 +449,7 @@
     "description": "A unified model that sharpens every experiment.",
     "branch": "physics",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [],
@@ -349,7 +470,7 @@
     "description": "See further along the lanes.",
     "branch": "physics",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [],
@@ -364,7 +485,7 @@
     "description": "Machines that think in superposition.",
     "branch": "physics",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "p_field"
     ],
@@ -381,7 +502,7 @@
     "description": "Bend incoming energy away from a hull.",
     "branch": "physics",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "p_field"
     ],
@@ -395,12 +516,29 @@
     },
     "effects": []
   },
+  "p_ion": {
+    "name": "Ion Cannons",
+    "description": "Charged bolts that hit harder than lasers.",
+    "branch": "physics",
+    "tier": 2,
+    "cost": 150,
+    "prereqs": [
+      "p_field"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": [
+        "ion_cannon"
+      ]
+    },
+    "effects": []
+  },
   "p_plasma": {
     "name": "Plasma Physics",
     "description": "Hold a star's fire in a magnetic bottle.",
     "branch": "physics",
     "tier": 3,
-    "cost": 130,
+    "cost": 280,
     "prereqs": [
       "p_deflect"
     ],
@@ -412,12 +550,52 @@
     },
     "effects": []
   },
+  "p_lattice": {
+    "name": "Neural Lattice",
+    "description": "Spires linked into one great thinking machine.",
+    "branch": "physics",
+    "tier": 3,
+    "cost": 280,
+    "prereqs": [
+      "p_compute"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "spire",
+        "bonus": {
+          "research": 1
+        }
+      }
+    ]
+  },
+  "p_shield": {
+    "name": "Planetary Shields",
+    "description": "A deflector big enough to cover a world.",
+    "branch": "physics",
+    "tier": 3,
+    "cost": 280,
+    "prereqs": [
+      "p_deflect"
+    ],
+    "unlocks": {
+      "buildings": [
+        "planetary_shield"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
   "p_fold": {
     "name": "Fold Space Theory",
     "description": "Space can be creased like paper. The archives get busy.",
     "branch": "physics",
     "tier": 4,
-    "cost": 220,
+    "cost": 460,
     "prereqs": [
       "p_compute",
       "p_plasma"
@@ -441,7 +619,7 @@
     "description": "Slip a hull partly out of phase with the universe.",
     "branch": "physics",
     "tier": 4,
-    "cost": 220,
+    "cost": 460,
     "prereqs": [
       "p_plasma"
     ],
@@ -453,12 +631,29 @@
     },
     "effects": []
   },
+  "p_institute": {
+    "name": "Research Institutes",
+    "description": "Science on the scale of whole cities.",
+    "branch": "physics",
+    "tier": 4,
+    "cost": 460,
+    "prereqs": [
+      "p_lattice"
+    ],
+    "unlocks": {
+      "buildings": [
+        "institute"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
   "p_beam": {
     "name": "Particle Beams",
     "description": "Accelerators small enough to mount on a ship.",
     "branch": "physics",
     "tier": 5,
-    "cost": 340,
+    "cost": 720,
     "prereqs": [
       "p_phase"
     ],
@@ -475,7 +670,7 @@
     "description": "A written compact gives every hall more weight.",
     "branch": "society",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [],
@@ -496,7 +691,7 @@
     "description": "Better supply lets each colony core house more settlers.",
     "branch": "society",
     "tier": 1,
-    "cost": 30,
+    "cost": 60,
     "prereqs": [],
     "unlocks": {
       "buildings": [],
@@ -510,12 +705,27 @@
       }
     ]
   },
+  "s_garrison": {
+    "name": "Garrisons",
+    "description": "Standing troops on every world.",
+    "branch": "society",
+    "tier": 1,
+    "cost": 60,
+    "prereqs": [],
+    "unlocks": {
+      "buildings": [
+        "barracks"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
   "s_xeno": {
     "name": "Xenolinguistics",
     "description": "Learn to talk to those who aren't like us.",
     "branch": "society",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "s_charter"
     ],
@@ -532,7 +742,7 @@
     "description": "Train and equip ground forces.",
     "branch": "society",
     "tier": 2,
-    "cost": 70,
+    "cost": 150,
     "prereqs": [
       "s_logistics"
     ],
@@ -546,12 +756,35 @@
     },
     "effects": []
   },
+  "s_civil": {
+    "name": "Civil Service",
+    "description": "A bureaucracy that actually works.",
+    "branch": "society",
+    "tier": 2,
+    "cost": 150,
+    "prereqs": [
+      "s_charter"
+    ],
+    "unlocks": {
+      "buildings": [],
+      "parts": []
+    },
+    "effects": [
+      {
+        "type": "buildingOutput",
+        "building": "assembly",
+        "bonus": {
+          "influence": 1
+        }
+      }
+    ]
+  },
   "s_culture": {
     "name": "Shared Culture",
     "description": "Art and media that bind colonies together. Every home has a voice.",
     "branch": "society",
     "tier": 3,
-    "cost": 130,
+    "cost": 280,
     "prereqs": [
       "s_xeno"
     ],
@@ -569,12 +802,29 @@
       }
     ]
   },
+  "s_command": {
+    "name": "Fleet Command",
+    "description": "An admiralty to run a bigger navy.",
+    "branch": "society",
+    "tier": 3,
+    "cost": 280,
+    "prereqs": [
+      "s_militia"
+    ],
+    "unlocks": {
+      "buildings": [
+        "fleet_command"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
   "s_senate": {
     "name": "Federal Senate",
     "description": "A chamber where every world is represented.",
     "branch": "society",
     "tier": 4,
-    "cost": 220,
+    "cost": 460,
     "prereqs": [
       "s_culture"
     ],
@@ -592,12 +842,29 @@
       }
     ]
   },
+  "s_citadel": {
+    "name": "Fortress Worlds",
+    "description": "Turn your best worlds into citadels.",
+    "branch": "society",
+    "tier": 4,
+    "cost": 460,
+    "prereqs": [
+      "s_command"
+    ],
+    "unlocks": {
+      "buildings": [
+        "citadel"
+      ],
+      "parts": []
+    },
+    "effects": []
+  },
   "s_keystone": {
     "name": "Keystone Theory",
     "description": "How the dead gate network was once anchored, and how a single keystone could wake all of it again.",
     "branch": "society",
     "tier": 5,
-    "cost": 1500,
+    "cost": 3000,
     "prereqs": [
       "s_senate",
       "p_fold",
