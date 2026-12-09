@@ -9,14 +9,18 @@ interface Props {
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])';
 
-/** A dialog over the game: focus moves into it, stays inside while it's open, and goes back where it was afterwards. */
+/**
+ * A dialog over the game: focus moves into it (to an element marked
+ * data-autofocus, else the first control), stays inside while it's open, and
+ * goes back where it was afterwards.
+ */
 export function Modal({ title, onClose, children, className = "" }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    const first = box.current?.querySelector<HTMLElement>(FOCUSABLE);
+    const first = box.current?.querySelector<HTMLElement>("[data-autofocus]") ?? box.current?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? box.current)?.focus();
     return () => before?.focus?.();
   }, []);

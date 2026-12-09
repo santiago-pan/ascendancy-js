@@ -50,7 +50,7 @@ It prints each empire's species, colonies, ships, research and output; the battl
 
 Opening the client with no hash shows the title screen, with Continue (from the autosave), New game, Load game and Settings. The URL hash holds a game's setup (`#seed=abc&size=medium&empires=4&species=krosk&difficulty=hostile&turns=250`; species, difficulty and turns are optional; `turns` is the time limit in cycles), so a link starts the same game for anyone.
 
-A game is won by eliminating every rival, by completing a Keystone Gate (the last tech in the society branch unlocks it, and everyone is told when one is started), or, with a time limit, on score. Time is counted in cycles: one cycle is one turn, in which fleets fly, colonies build, labs research and battles are fought. Games autosave every cycle; the Save / load menu keeps named saves in the browser and exports or imports them as files.
+A game is won by eliminating every rival, by completing a Keystone Gate (the last tech in the society branch unlocks it, and everyone is told when one is started), or, with a time limit, on score. Time is counted in cycles: one cycle is one turn, in which fleets fly, colonies build, labs research and battles are fought. Games autosave every cycle; the Save / load menu keeps named saves in the browser, each with a map of the cluster as you knew it and a few figures about your empire, and exports or imports them as files (drop one on the menu to add it).
 
 In game: <kbd>Shift</kbd>+<kbd>Enter</kbd> ends the cycle (hover End cycle for reminders of anything left to do), <kbd>R</kbd> research, <kbd>D</kbd> ship designer, <kbd>E</kbd> diplomacy, <kbd>Esc</kbd> back, <kbd>?</kbd> all the controls.
 
