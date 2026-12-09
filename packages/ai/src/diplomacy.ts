@@ -65,8 +65,11 @@ export function planDiplomacy(ai: Ai): void {
     .sort();
   const notes: string[] = [];
   const balances = new Map(others.map((id) => [id, balance(ai, id)]));
+  const threats = ascending(ai);
+  // No peace with an empire raising a keystone gate, however the war goes: it would only declare war again next turn.
   const wantsPeace = (id: EmpireId) =>
-    balances.get(id)! < rules.sueForPeace || (!withinReach(ai, id) && feeling(ai, id) >= rules.accept.peace);
+    !threats.has(id) &&
+    (balances.get(id)! < rules.sueForPeace || (!withinReach(ai, id) && feeling(ai, id) >= rules.accept.peace));
 
   // Offers made to us in earlier turns. When both sides offered the same, the lower id accepts.
   for (const p of [...ai.state.proposals].filter((x) => x.to === me && x.turn < ai.state.turn)) {
@@ -88,7 +91,6 @@ export function planDiplomacy(ai: Ai): void {
 
   // War: one at a time, against someone it dislikes, can reach and can beat; and always against a keystone.
   const wars = others.filter((id) => stanceBetween(ai.state, me, id) === "war");
-  const threats = ascending(ai);
   for (const id of others) {
     if (!threats.has(id) || stanceBetween(ai.state, me, id) === "war" || !withinReach(ai, id)) continue;
     if (issue(ai, { type: "DeclareWar", on: id })) {

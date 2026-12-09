@@ -42,10 +42,11 @@ function play(state: GameState, turns: number, idle: string[] = []) {
 const long = play(newGame("ai-tests"), 250);
 
 /** A lane-capable warship design for e1, which the starting designs aren't. */
-function gunship(s: GameState) {
-  const e1 = s.empires.find((e) => e.id === "e1")!;
+/** Give an empire (e1 unless told) a lane-capable gunship design. */
+function gunship(s: GameState, empireId = "e1") {
+  const empire = s.empires.find((e) => e.id === empireId)!;
   const design = { id: s.nextId++, name: "Gunship", hull: "hull_small", parts: ["ion_drive", "pulse_laser", "pulse_laser"] };
-  e1.designs.push(design);
+  empire.designs.push(design);
   return design;
 }
 const count = (type: TurnEvent["type"], empireId?: string) =>
@@ -181,6 +182,20 @@ describe("diplomacy", () => {
     expect(planTurn(s, "e1", "scholar")).toContainEqual({ type: "DeclareWar", on: "e2" });
   });
 
+  it("neither offers nor accepts peace with an empire raising a keystone gate, even losing", () => {
+    const { s, e2 } = pair("war", [60, 60]);
+    const home = s.colonies.find((c) => c.planetId === e2.homePlanetId)!;
+    // Stronger than us, so peace would otherwise look wise.
+    const picket = gunship(s, "e2");
+    spawnFleet(s, e2, e2.homeSystemId, Array.from({ length: 8 }, () => picket.id));
+    s.empires[0]!.stockpile.influence = 100;
+    s.proposals.push({ from: "e2", to: "e1", treaty: "peace", turn: s.turn - 1 });
+    const peace = (c: { type: string; treaty?: string }) => c.treaty === "peace";
+    expect(planTurn(s, "e1", "scholar").some(peace)).toBe(true); // accepts or offers: no gate yet
+    home.queue.push({ kind: "building", building: "keystone", tile: home.tiles.findIndex((t) => t.building === null) });
+    expect(planTurn(s, "e1", "scholar").some(peace)).toBe(false);
+  });
+
   it("happens in an AI-only game: contact, treaties and wars", () => {
     expect(count("Contact")).toBeGreaterThan(0);
     expect(count("TreatySigned")).toBeGreaterThan(0);
@@ -233,6 +248,6 @@ describe("an AI-only game", () => {
   });
 
   it("plays out the same every time (golden checksum)", () => {
-    expect(checksum(long.state)).toMatchInlineSnapshot(`"5d8f73ab"`);
+    expect(checksum(long.state)).toMatchInlineSnapshot(`"45b873a5"`);
   });
 });
