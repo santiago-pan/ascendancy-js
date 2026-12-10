@@ -179,7 +179,14 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   const [battle, setBattle] = useState<BattleReport | null>(null);
   /** A battle the player is fighting while the turn resolves. */
   const [fight, setFight] = useState<LiveBattle | null>(null);
+  // The cluster turns slowly when a game opens, until the player first takes hold of the map.
   const [autoRotate, setAutoRotate] = useState(true);
+  const mapTouched = useRef(false);
+  const stopRotating = useCallback(() => {
+    if (mapTouched.current) return; // only the first touch: turned back on, it stays on
+    mapTouched.current = true;
+    setAutoRotate(false);
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [cheatsOpen, setCheatsOpen] = useState(false);
@@ -436,6 +443,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         onEnterSystem={enterSystem}
         onSelectPlanet={setSelectedPlanet}
         onSelectFleet={selectFleet}
+        onMapInteract={stopRotating}
       />
 
       {mode.kind === "map" ? (

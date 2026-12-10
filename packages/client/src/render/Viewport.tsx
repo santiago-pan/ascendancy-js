@@ -37,6 +37,8 @@ interface Props {
   onEnterSystem(id: SystemId): void;
   onSelectPlanet(id: PlanetId | null): void;
   onSelectFleet(id: FleetId): void;
+  /** The player pressed on or scrolled the cluster map. */
+  onMapInteract(): void;
 }
 
 /**
@@ -69,6 +71,10 @@ export function Viewport(props: Props) {
         } else {
           p.onSelectSystem(result?.kind === "system" ? result.id : null);
         }
+      },
+      onInteract() {
+        const p = latest.current;
+        if (p.mode.kind === "map") p.onMapInteract();
       },
       onDoubleClick(result) {
         const p = latest.current;

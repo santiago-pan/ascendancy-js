@@ -50,6 +50,8 @@ export interface RendererCallbacks {
   onHover(result: PickResult): void;
   onClick(result: PickResult): void;
   onDoubleClick(result: PickResult): void;
+  /** The player grabbed the view: pressed on it or scrolled it. */
+  onInteract?(): void;
 }
 
 /**
@@ -101,7 +103,7 @@ export class GameRenderer {
     canvas.addEventListener("pointerup", this.onPointerUp);
     canvas.addEventListener("dblclick", this.onDoubleClick);
     canvas.addEventListener("pointerleave", this.onPointerLeave);
-    canvas.addEventListener("wheel", this.onInput, { passive: true });
+    canvas.addEventListener("wheel", this.onWheel, { passive: true });
     window.addEventListener("keydown", this.onInput);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -172,6 +174,11 @@ export class GameRenderer {
     this.pacer.poke();
   };
 
+  private onWheel = (): void => {
+    this.pacer.poke();
+    this.callbacks.onInteract?.();
+  };
+
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.container;
     if (w === 0 || h === 0) return;
@@ -206,6 +213,7 @@ export class GameRenderer {
 
   private onPointerDown = (e: PointerEvent): void => {
     this.pacer.poke();
+    this.callbacks.onInteract?.();
     this.downAt = { x: e.clientX, y: e.clientY };
   };
 
