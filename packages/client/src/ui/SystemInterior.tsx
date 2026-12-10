@@ -14,6 +14,7 @@ import { colorOf, isExplored, knownFleets, myFleets, player } from "../game/know
 import { PLAYER_ID } from "../game/player";
 import { PLANET_COLORS, ZONE_LABEL, capitalize, hex } from "../render/palette";
 import { PlanetRow, StarBadge, planetOwner } from "./common";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export function SystemHeader({ game, systemId, onBack }: { game: GameState; systemId: SystemId; onBack(): void }) {
   const system = game.galaxy.systems[systemId]!;
@@ -35,9 +36,25 @@ interface Props {
   onSelectPlanet(id: PlanetId | null): void;
   onOpenColony(id: PlanetId): void;
   onCommand(command: Command): void;
+  /** Where the selected planet is in the window, so the panel can keep off it. */
+  planetAt: { x: number; y: number } | null;
 }
 
-export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet, onOpenColony, onCommand }: Props) {
+/** Gap kept between the panel and a planet it moves away from, in pixels. */
+const CLEARANCE = 40;
+
+export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet, onOpenColony, onCommand, planetAt }: Props) {
+  // The panel sits on the right, and moves to the left when the planet you picked is behind it (and back).
+  const panel = useRef<HTMLElement>(null);
+  const [onLeft, setOnLeft] = useState(false);
+  useLayoutEffect(() => {
+    if (!planetAt || !panel.current) return;
+    const reach = panel.current.offsetWidth + 12 + CLEARANCE;
+    if (!onLeft && planetAt.x > window.innerWidth - reach) setOnLeft(true);
+    else if (onLeft && planetAt.x < reach) setOnLeft(false);
+  }, [planetAt, onLeft]);
+  const side = `side panel${onLeft ? " on-left" : ""}`;
+
   const { galaxy } = game;
   const system = galaxy.systems[systemId]!;
   const planet = selectedPlanet === null ? null : galaxy.planets[selectedPlanet]!;
@@ -52,7 +69,7 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
 
   if (!isExplored(game, systemId)) {
     return (
-      <aside className="side panel">
+      <aside className={side} ref={panel}>
         <h3>Unexplored</h3>
         <p className="muted small">No survey data. Send a ship here to see what orbits this star.</p>
       </aside>
@@ -60,7 +77,7 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
   }
 
   return (
-    <aside className="side panel">
+    <aside className={side} ref={panel}>
       <h3>Planets</h3>
       <ul className="planet-list">
         {system.planetIds.map((pid) => (
@@ -179,7 +196,14 @@ export function SystemInterior({ game, systemId, selectedPlanet, onSelectPlanet,
                 </>
               );
             }
-            return <p className="muted small">Only a species at home in crushing skies could settle a gas giant.</p>;
+            return (
+              <>
+                <p className="muted small">Only a species at home in crushing skies could settle a gas giant.</p>
+                <button className="primary secondary" onClick={() => onOpenColony(planet.id)}>
+                  Survey surface
+                </button>
+              </>
+            );
           })()}
         </section>
       )}

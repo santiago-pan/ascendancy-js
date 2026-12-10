@@ -1,6 +1,6 @@
 import { visualSeed } from "./shaders";
 import { type FleetId, type GameState, type PlanetId, type SystemId, atWar, designStats, findDesign } from "@game/sim";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   colorOf,
   explored,
@@ -37,6 +37,10 @@ interface Props {
   onEnterSystem(id: SystemId): void;
   onSelectPlanet(id: PlanetId | null): void;
   onSelectFleet(id: FleetId): void;
+  /** The selected planet is at this point of the window, in pixels. */
+  onSelectedPlanetAt(point: { x: number; y: number } | null): void;
+  /** Double-clicked a planet in a system: open its surface. */
+  onOpenPlanet(id: PlanetId): void;
   /** The player pressed on or scrolled the cluster map. */
   onMapInteract(): void;
 }
@@ -79,6 +83,7 @@ export function Viewport(props: Props) {
       onDoubleClick(result) {
         const p = latest.current;
         if (p.mode.kind === "map" && result?.kind === "system") p.onEnterSystem(result.id);
+        else if (p.mode.kind === "system" && result?.kind === "planet") p.onOpenPlanet(result.id);
       },
     });
     renderer.current = r;
@@ -182,6 +187,15 @@ export function Viewport(props: Props) {
   useEffect(() => {
     systemView.current?.setSelected(selectedPlanet);
   }, [world, systemKey, selectedPlanet]);
+
+  // Before the page paints, so the planet panel can move out of the planet's way without a flicker.
+  useLayoutEffect(() => {
+    const at = selectedPlanet === null ? null : systemView.current?.screenPoint(selectedPlanet);
+    const rect = container.current!.getBoundingClientRect();
+    latest.current.onSelectedPlanetAt(
+      at ? { x: rect.left + ((at.x + 1) / 2) * rect.width, y: rect.top + ((1 - at.y) / 2) * rect.height } : null,
+    );
+  }, [systemKey, selectedPlanet]);
 
   useEffect(() => {
     if (systemId === null) return;

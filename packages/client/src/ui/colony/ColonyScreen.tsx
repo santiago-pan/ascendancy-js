@@ -1,5 +1,6 @@
 import { type BuildingId, CONTENT, RESOURCE_IDS } from "@game/content";
 import {
+  canSettle,
   type Colony,
   type ColonyYield,
   type Command,
@@ -25,6 +26,7 @@ import {
   validateCommand,
 } from "@game/sim";
 import { useEffect, useMemo, useState } from "react";
+import { player } from "../../game/knowledge";
 import { PLAYER_ID } from "../../game/player";
 import { updateSettings, useSettings } from "../../game/settings";
 import { RESOURCE_STYLE, STAR_COLORS, buildingStyle, capitalize, empireColor, hex } from "../../render/palette";
@@ -244,7 +246,11 @@ export function ColonyScreen({ game, planetId, onCommand, onClose }: Props) {
               </>
             ) : (
               <p className="muted small">
-                {colony ? "Another empire's colony." : "Unsettled. A ship with a colony pod in orbit can settle it."}
+                {colony
+                  ? "Another empire's colony."
+                  : canSettle(planet, player(game))
+                    ? "Unsettled. A ship with a colony pod in orbit can settle it."
+                    : "Unsettled. Only a species at home in crushing skies could settle a gas giant."}
               </p>
             )}
 

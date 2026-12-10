@@ -5,6 +5,7 @@ const KEYS: [string, string][] = [
   ["D", "Ship designer"],
   ["E", "Diplomacy"],
   ["Shift+Enter", "End the cycle"],
+  ["Ctrl+Z", "Undo your last order this cycle"],
   ["Enter", "Enter the selected star system"],
   ["Esc", "Close, go back or deselect"],
   ["?", "This list"],
@@ -18,6 +19,7 @@ const MOUSE: [string, string][] = [
   ["Scroll", "Zoom"],
   ["Click a star", "Select it, or plot a course for the selected fleet"],
   ["Double-click a star", "Enter the system"],
+  ["Double-click a planet", "Open its surface: manage your colony, or look over anyone else's world"],
 ];
 
 /** Keyboard and mouse controls. */

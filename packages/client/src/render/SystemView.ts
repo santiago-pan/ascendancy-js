@@ -547,6 +547,15 @@ export class SystemView implements View {
     }
   }
 
+  /** Where a planet is on screen, from -1 to 1 across and up the view; null if it isn't in this system. */
+  screenPoint(id: PlanetId): { x: number; y: number } | null {
+    const planet = this.find(id);
+    if (!planet) return null;
+    this.camera.updateMatrixWorld();
+    const at = planet.body.getWorldPosition(new THREE.Vector3()).project(this.camera);
+    return { x: at.x, y: at.y };
+  }
+
   /** Ships flying between planets, or just arrived and still settling in. */
   busy(): boolean {
     for (const o of this.fleets.values()) if (o.flight || this.now - o.born < ARRIVE_TIME) return true;

@@ -160,6 +160,8 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   const [game, setGame] = useState<GameState>(world);
   /** Orders the player has given this turn. They take effect when the turn ends. */
   const [pending, setPending] = useState<Command[]>([]);
+  /** Takes back the last order given this cycle. */
+  const undo = useCallback(() => setPending((p) => p.slice(0, -1)), []);
   const [report, setReport] = useState<{ turn: number; events: TurnEvent[] } | null>(null);
 
   /** What the player sees: the committed game with this turn's orders applied. */
@@ -171,6 +173,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   const [mode, setMode] = useState<Mode>({ kind: "map" });
   const [selectedSystem, setSelectedSystem] = useState<SystemId | null>(null);
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetId | null>(null);
+  const [selectedPlanetAt, setSelectedPlanetAt] = useState<{ x: number; y: number } | null>(null);
   const [colonyPlanet, setColonyPlanet] = useState<PlanetId | null>(null);
   const [selectedFleet, setSelectedFleet] = useState<FleetId | null>(null);
   const [techOpen, setTechOpen] = useState(false);
@@ -181,12 +184,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
   const [fight, setFight] = useState<LiveBattle | null>(null);
   // The cluster turns slowly when a game opens, until the player first takes hold of the map.
   const [autoRotate, setAutoRotate] = useState(true);
-  const mapTouched = useRef(false);
-  const stopRotating = useCallback(() => {
-    if (mapTouched.current) return; // only the first touch: turned back on, it stays on
-    mapTouched.current = true;
-    setAutoRotate(false);
-  }, []);
+  const stopRotating = useCallback(() => setAutoRotate(false), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [cheatsOpen, setCheatsOpen] = useState(false);
@@ -384,7 +382,10 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         return;
       }
       const overlay = techOpen || designerOpen || diplomacyOpen;
-      if (e.key === "Escape") {
+      if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (e.key === "Escape") {
         if (overlay) openOverlay(null);
         else if (colonyPlanet !== null) setColonyPlanet(null);
         else if (mode.kind === "system") backToMap();
@@ -406,7 +407,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, fight, enterSystem, backToMap, openOverlay, endTurn, setupOpen, savesOpen, settingsOpen, helpOpen]);
+  }, [mode, selectedSystem, selectedFleet, colonyPlanet, techOpen, designerOpen, diplomacyOpen, battle, fight, enterSystem, backToMap, openOverlay, endTurn, undo, setupOpen, savesOpen, settingsOpen, helpOpen]);
 
   const overlayOpen = techOpen || designerOpen || diplomacyOpen || battle !== null || fight !== null;
   const coach = useMemo<CoachContext>(
@@ -444,6 +445,8 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         onSelectPlanet={setSelectedPlanet}
         onSelectFleet={selectFleet}
         onMapInteract={stopRotating}
+        onSelectedPlanetAt={setSelectedPlanetAt}
+        onOpenPlanet={setColonyPlanet}
       />
 
       {mode.kind === "map" ? (
@@ -452,9 +455,6 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
             config={config}
             onNewGame={() => onSetupOpen(true)}
             onSaves={() => onSavesOpen(true)}
-            autoRotate={autoRotate && !reduce}
-            autoRotateBlocked={reduce}
-            onAutoRotate={setAutoRotate}
             onSettings={() => setSettingsOpen(true)}
             onHelp={() => setHelpOpen(true)}
           />
@@ -491,11 +491,6 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
               />
             )
           )}
-          <div className="hint">
-            {selectedFleet !== null
-              ? "Click a star to plot a course · Esc to deselect the fleet"
-              : "Drag to rotate · Scroll to zoom · Right-drag to pan · Double-click a star to enter"}
-          </div>
         </>
       ) : (
         <>
@@ -507,8 +502,8 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
             onSelectPlanet={setSelectedPlanet}
             onOpenColony={setColonyPlanet}
             onCommand={issue}
+            planetAt={selectedPlanetAt}
           />
-          <div className="hint">Drag to rotate · Scroll to zoom · Click a planet for details · Esc to return</div>
         </>
       )}
 
@@ -582,20 +577,29 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         />
       )}
 
-      <TurnBar
-        game={view}
-        pendingCount={pending.length}
-        onUndo={() => setPending((p) => p.slice(0, -1))}
-        onEndTurn={endTurn}
-        onOpenResearch={() => openOverlay(techOpen ? null : "tech")}
-        onOpenDesigner={() => openOverlay(designerOpen ? null : "designer")}
-        onOpenDiplomacy={() => openOverlay(diplomacyOpen ? null : "diplomacy")}
-        onOpenColony={openColony}
-        onSelectFleet={(id) => {
-          backToMap();
-          selectFleet(id);
-        }}
-      />
+      <div className="dock">
+        <div className="hint" hidden={overlayOpen || colonyPlanet !== null}>
+          {mode.kind === "system"
+            ? "Drag to rotate · Scroll to zoom · Click a planet for details, double-click to open it · Esc to return"
+            : selectedFleet !== null
+              ? "Click a star to plot a course · Esc to deselect the fleet"
+              : "Drag to rotate · Scroll to zoom · Right-drag to pan · Double-click a star to enter"}
+        </div>
+        <TurnBar
+          game={view}
+          pendingCount={pending.length}
+          onUndo={undo}
+          onEndTurn={endTurn}
+          onOpenResearch={() => openOverlay(techOpen ? null : "tech")}
+          onOpenDesigner={() => openOverlay(designerOpen ? null : "designer")}
+          onOpenDiplomacy={() => openOverlay(diplomacyOpen ? null : "diplomacy")}
+          onOpenColony={openColony}
+          onSelectFleet={(id) => {
+            backToMap();
+            selectFleet(id);
+          }}
+        />
+      </div>
     </div>
   );
 }
