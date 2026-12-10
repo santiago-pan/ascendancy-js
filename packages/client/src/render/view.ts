@@ -15,6 +15,10 @@ export interface View {
   activate(dom: HTMLElement): void;
   deactivate(): void;
   update(dt: number, time: number): void;
+  /** Something is under way that should play smoothly (a camera flight, ships moving), beyond idle animation. */
+  busy?(): boolean;
+  /** Its labels are pinned to things that never move, so they only need re-placing when the camera moves. */
+  readonly labelsFollowCamera?: boolean;
   pick(raycaster: THREE.Raycaster): PickResult;
   dispose(): void;
 }

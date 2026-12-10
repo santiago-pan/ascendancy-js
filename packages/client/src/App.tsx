@@ -431,6 +431,7 @@ function Game({ session, setupOpen, savesOpen, victorySeen, onSetupOpen, onSaves
         selectedFleet={selectedFleet}
         battleSystems={battleSystems}
         autoRotate={autoRotate && !reduce}
+        paused={overlayOpen || colonyPlanet !== null}
         onSelectSystem={setSelectedSystem}
         onEnterSystem={enterSystem}
         onSelectPlanet={setSelectedPlanet}

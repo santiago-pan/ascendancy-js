@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FramePacer, MAX_PIXEL_RATIO } from "./GameRenderer";
 import { reducedMotion } from "../game/settings";
 import { HULL_LENGTH, type ShipLook, shipModel } from "./shipModels";
 import { makeStarfield } from "./textures";
@@ -20,6 +21,7 @@ export class ShipPreview {
   private model: THREE.Group | null = null;
   private key = "";
   private frame = 0;
+  private readonly pacer = new FramePacer();
   private time = 0;
   private drag: { x: number; turn: number } | null = null;
 
@@ -28,7 +30,7 @@ export class ShipPreview {
     private readonly color: number,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setClearColor(0x000000, 0);
     container.appendChild(this.renderer.domElement);
 
@@ -55,6 +57,7 @@ export class ShipPreview {
   setLook(look: ShipLook): void {
     const key = JSON.stringify(look);
     if (key === this.key) return;
+    this.pacer.poke();
     this.key = key;
     if (this.model) {
       this.turntable.remove(this.model);
@@ -96,6 +99,7 @@ export class ShipPreview {
 
   private loop = (): void => {
     this.frame = requestAnimationFrame(this.loop);
+    if (!this.pacer.due()) return;
     const dt = Math.min(0.1, this.clock.getDelta());
     this.time += dt;
     if (!this.drag && !reducedMotion()) this.turntable.rotation.y += dt * TURN_SPEED;
@@ -109,10 +113,12 @@ export class ShipPreview {
   };
 
   private onPointerDown = (e: PointerEvent): void => {
+    this.pacer.poke();
     this.drag = { x: e.clientX, turn: this.turntable.rotation.y };
   };
 
   private onPointerMove = (e: PointerEvent): void => {
+    if (this.drag) this.pacer.poke();
     if (this.drag) this.turntable.rotation.y = this.drag.turn + (e.clientX - this.drag.x) * DRAG_TURN;
   };
 

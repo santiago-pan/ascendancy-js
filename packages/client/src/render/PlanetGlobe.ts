@@ -1,5 +1,6 @@
 import type { PlanetKind } from "@game/sim";
 import * as THREE from "three";
+import { FramePacer, MAX_PIXEL_RATIO } from "./GameRenderer";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { reducedMotion } from "../game/settings";
 import { atmosphereMaterial, planetMaterial } from "./shaders";
@@ -177,6 +178,10 @@ export class PlanetGlobe {
   private distance = DISTANCE;
   private time = 0;
   private frame = 0;
+  private readonly pacer = new FramePacer();
+  /** What the labels were last placed for: the globe's turn, the zoom, and a count of changes to the tiles. */
+  private labelsPlacedFor = "";
+  private changes = 0;
   private drag: { x: number; y: number; moved: boolean } | null = null;
   private hovered: number | null = null;
   private highlight: GlobeHighlight = { hovered: null, selected: null, brush: null, label: null };
@@ -187,7 +192,7 @@ export class PlanetGlobe {
     private readonly callbacks: Callbacks,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setClearColor(0x03040a);
     container.appendChild(this.renderer.domElement);
     this.labels.domElement.className = "globe-labels";
@@ -269,6 +274,7 @@ export class PlanetGlobe {
 
   /** Terrain, buildings and queued work, tile by tile in surface order. */
   setTiles(specs: readonly GlobeTile[]): void {
+    this.changes++;
     specs.forEach((spec, i) => {
       const t = this.tiles[i];
       if (!t) return;
@@ -287,6 +293,7 @@ export class PlanetGlobe {
   }
 
   setHighlight(h: GlobeHighlight): void {
+    this.changes++;
     this.highlight = h;
     this.paint();
   }
@@ -456,6 +463,7 @@ export class PlanetGlobe {
 
   private loop = (): void => {
     this.frame = requestAnimationFrame(this.loop);
+    if (!this.pacer.due()) return;
     const dt = Math.min(this.clock.getDelta(), 0.1);
     if (!reducedMotion()) this.time += dt;
     this.material.uniforms.uTime!.value = this.time;
@@ -480,10 +488,17 @@ export class PlanetGlobe {
     }
 
     this.renderer.render(this.scene, this.camera);
-    this.labels.render(this.scene, this.camera);
+    // Re-placing labels restyles every one of them: only do it when something they hang on moved.
+    const q = this.globe.quaternion;
+    const key = `${q.x},${q.y},${q.z},${q.w},${this.distance},${this.changes}`;
+    if (key !== this.labelsPlacedFor) {
+      this.labels.render(this.scene, this.camera);
+      this.labelsPlacedFor = key;
+    }
   };
 
   private resize(): void {
+    this.changes++;
     const { clientWidth: w, clientHeight: h } = this.container;
     if (w === 0 || h === 0) return;
     this.renderer.setSize(w, h);
@@ -512,11 +527,13 @@ export class PlanetGlobe {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
+    this.pacer.poke();
     this.drag = { x: e.clientX, y: e.clientY, moved: false };
     this.renderer.domElement.setPointerCapture(e.pointerId);
   };
 
   private onPointerMove = (e: PointerEvent): void => {
+    this.pacer.poke();
     const d = this.drag;
     if (d) {
       const dx = e.clientX - d.x;
@@ -552,6 +569,7 @@ export class PlanetGlobe {
   };
 
   private onWheel = (e: WheelEvent): void => {
+    this.pacer.poke();
     e.preventDefault();
     this.distance = Math.min(5.5, Math.max(1.9, this.distance * Math.exp(e.deltaY * 0.0012)));
   };

@@ -123,7 +123,7 @@ export function BattleScreen(props: BattleScreenProps) {
       onHover: (r) => v.setHovered(r?.kind === "combatant" ? r.key : null),
       onClick: (r) => clickRef.current(r?.kind === "combatant" ? r.key : null),
       onDoubleClick: () => {},
-    });
+    }, { idleFps: 60 }); // shots fly whether or not the player touches anything
     renderer.setView(v);
     view.current = v;
     setShown(0);

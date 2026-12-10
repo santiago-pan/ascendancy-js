@@ -1,5 +1,6 @@
 import type { PlanetKind } from "@game/sim";
 import * as THREE from "three";
+import { FramePacer, MAX_PIXEL_RATIO } from "./GameRenderer";
 import { reducedMotion } from "../game/settings";
 import { atmosphereMaterial, makeNebula, planetMaterial } from "./shaders";
 import { makeStarfield } from "./textures";
@@ -32,6 +33,7 @@ export class TitleScene {
   private distance = 4;
   private time = 0;
   private frame = 0;
+  private readonly pacer = new FramePacer();
 
   constructor(
     private readonly container: HTMLElement,
@@ -40,7 +42,7 @@ export class TitleScene {
     framing: Framing,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setClearColor(0x03040a);
     container.appendChild(this.renderer.domElement);
 
@@ -101,6 +103,7 @@ export class TitleScene {
 
   private loop = (): void => {
     this.frame = requestAnimationFrame(this.loop);
+    if (!this.pacer.due()) return;
     const dt = Math.min(this.clock.getDelta(), 0.1);
     const still = reducedMotion();
     if (!still) {

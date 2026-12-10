@@ -102,7 +102,7 @@ body,
   color: #c3d2f2;
   text-shadow: 0 0 4px #000, 0 0 2px #000;
   white-space: nowrap;
-  transition: transform 120ms ease;
+  /* No transform here: the 3D renderer places labels with their transform, every frame the camera moves. */
 }
 
 .star-label.home,
@@ -113,7 +113,7 @@ body,
 .star-label.hovered,
 .planet-label.hovered {
   color: #fff;
-  transform: scale(1.15);
+  text-shadow: 0 0 8px rgba(127, 176, 255, 0.95), 0 0 2px #000;
 }
 
 .star-label.selected,
@@ -985,7 +985,8 @@ button.todo-item:hover {
   stroke: rgba(255, 209, 102, 0.55);
   stroke-width: 2;
   stroke-dasharray: 5 5;
-  animation: edge-flow 1.2s linear infinite;
+  /* Stepped rather than smooth: a dash offset repaints the whole tree each step, so ten a second, not one a frame. */
+  animation: edge-flow-10 1.2s steps(12) infinite;
 }
 
 .tech-edges .edge.hot {
@@ -993,12 +994,19 @@ button.todo-item:hover {
   stroke-width: 2.5;
   stroke-dasharray: 8 6;
   filter: drop-shadow(0 0 3px rgba(255, 209, 102, 0.7));
-  animation: edge-flow 0.9s linear infinite;
+  animation: edge-flow 0.9s steps(9) infinite;
 }
 
+/* Each moves the dashes a whole number of patterns, so the loop has no seam. */
 @keyframes edge-flow {
   to {
     stroke-dashoffset: -28;
+  }
+}
+
+@keyframes edge-flow-10 {
+  to {
+    stroke-dashoffset: -30;
   }
 }
 
@@ -1309,7 +1317,8 @@ button.todo-item:hover {
 .hero-ring {
   position: absolute;
   inset: 0;
-  animation: hero-spin 24s linear infinite;
+  /* Ten steps a second, not one a frame: any running animation makes the browser compose a whole new screen each step. */
+  animation: hero-spin 24s steps(240) infinite;
 }
 
 .hero-ring circle {

@@ -547,6 +547,12 @@ export class SystemView implements View {
     }
   }
 
+  /** Ships flying between planets, or just arrived and still settling in. */
+  busy(): boolean {
+    for (const o of this.fleets.values()) if (o.flight || this.now - o.born < ARRIVE_TIME) return true;
+    return false;
+  }
+
   pick(raycaster: THREE.Raycaster): PickResult {
     const hit = raycaster.intersectObjects(
       this.planets.map((p) => p.body),

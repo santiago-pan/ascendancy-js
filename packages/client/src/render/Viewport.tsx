@@ -31,6 +31,8 @@ interface Props {
   /** Systems where the player fought last turn. */
   battleSystems: ReadonlySet<SystemId>;
   autoRotate: boolean;
+  /** A full screen (research, designer, colony, a battle) covers the map: stop drawing it. */
+  paused: boolean;
   onSelectSystem(id: SystemId | null): void;
   onEnterSystem(id: SystemId): void;
   onSelectPlanet(id: PlanetId | null): void;
@@ -122,6 +124,11 @@ export function Viewport(props: Props) {
       systemView.current = null;
     };
   }, [world, systemId, systemKey]);
+
+  const { paused } = props;
+  useEffect(() => {
+    renderer.current?.setPaused(paused);
+  }, [paused]);
 
   // Show the right view and push state into it.
   const { selectedSystem, selectedPlanet, selectedFleet, autoRotate } = props;

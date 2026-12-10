@@ -49,6 +49,8 @@ export class StarmapView implements View {
   private selected: SystemId | null = null;
   private autoRotate = true;
   private flight: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
+  /** Star names sit on stars, which never move. */
+  readonly labelsFollowCamera = true;
   private readonly tmp = new THREE.Vector3();
   private readonly fleetGroup = new THREE.Group();
   private fleetSprites: THREE.Sprite[] = [];
@@ -299,9 +301,15 @@ export class StarmapView implements View {
       // Stars in front of the focus point stay crisp; those behind fade out.
       const near = Math.min(1, Math.max(0.08, 1.75 - (1.15 * d) / camDist));
       const emphasised = i === this.hovered || i === this.selected;
-      s.label.style.opacity = emphasised ? "1" : near.toFixed(2);
+      // Only touch the style when it changes: a write per label per frame makes the browser restyle them all.
+      const opacity = emphasised ? "1" : near.toFixed(2);
+      if (s.label.style.opacity !== opacity) s.label.style.opacity = opacity;
       s.glow.scale.setScalar(s.baseGlow * (i === this.hovered ? 1.6 : 1));
     }
+  }
+
+  busy(): boolean {
+    return this.flight !== null;
   }
 
   pick(raycaster: THREE.Raycaster): PickResult {
